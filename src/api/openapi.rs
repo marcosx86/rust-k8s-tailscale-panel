@@ -1,0 +1,68 @@
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
+use utoipa::OpenApi;
+
+use crate::api::health::{HealthzResponse, ReadyzResponse};
+use crate::api::services::{PublicConfigResponse, ToggleTailscaleRequest};
+use crate::domain::service::{
+    DiscoveryScope, ExternalUrl, GuardReason, HostKind, IngressEndpoint, ServicePortSummary,
+    ServiceSummary, ServiceSummaryList, SyncState,
+};
+use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
+
+/// OpenAPI 3.1 document for `rust-k8s-tailscale-panel`.
+#[derive(OpenApi)]
+#[openapi(
+    info(
+        title = "rust-k8s-tailscale-panel API",
+        version = "0.1.0",
+        description = "Control panel API for discovering Kubernetes Services, toggling Tailscale LoadBalancer exposure, and polling tailscale-operator external URLs."
+    ),
+    paths(
+        crate::api::health::healthz,
+        crate::api::health::readyz,
+        crate::api::services::get_config,
+        crate::api::services::list_services,
+        crate::api::services::get_service,
+        crate::api::services::toggle_tailscale,
+    ),
+    components(
+        schemas(
+            HealthzResponse,
+            ReadyzResponse,
+            PublicConfigResponse,
+            ToggleTailscaleRequest,
+            DiscoveryScope,
+            GuardReason,
+            SyncState,
+            HostKind,
+            ServicePortSummary,
+            IngressEndpoint,
+            ExternalUrl,
+            ServiceSummary,
+            ServiceSummaryList,
+            ApiErrorResponse,
+            ApiErrorBody
+        )
+    ),
+    tags(
+        (name = "health", description = "Liveness and readiness probes"),
+        (name = "config", description = "Public UI and Tailscale panel settings"),
+        (name = "services", description = "Kubernetes Service discovery and inspection"),
+        (name = "tailscale", description = "Tailscale LoadBalancer exposure mutations")
+    )
+)]
+pub struct ApiDoc;
+
+/// Serializes the OpenAPI 3.1 specification as pretty-printed JSON.
+pub fn export_openapi_json() -> Result<String, AppError> {
+    ApiDoc::openapi()
+        .to_pretty_json()
+        .map_err(|err| AppError::Internal(format!("failed to serialize OpenAPI JSON: {err}")))
+}
+
+/// `GET /api/v1/openapi.json`: Serves the live OpenAPI 3.1 JSON document.
+pub async fn get_openapi_json() -> Result<Response, AppError> {
+    let json = export_openapi_json()?;
+    Ok(([(header::CONTENT_TYPE, "application/json")], json).into_response())
+}

@@ -3,11 +3,12 @@ use std::collections::{BTreeMap, HashSet};
 use k8s_openapi::api::core::v1::Service;
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 
 use crate::config::TailscaleConfig;
 
 /// Scope under which Kubernetes Services were discovered.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscoveryScope {
     Cluster,
@@ -24,7 +25,7 @@ impl DiscoveryScope {
 }
 
 /// Reason a Kubernetes Service is blocked from Tailscale LoadBalancer mutation.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum GuardReason {
     KubernetesSystemService,
@@ -34,7 +35,7 @@ pub enum GuardReason {
 }
 
 /// Synchronization status of Tailscale exposure with `tailscale-operator`.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SyncState {
     Disabled,
@@ -44,7 +45,7 @@ pub enum SyncState {
 }
 
 /// Type of host returned in `status.loadBalancer.ingress`.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum HostKind {
     Hostname,
@@ -52,7 +53,7 @@ pub enum HostKind {
 }
 
 /// Summary of an exposed Service port.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub struct ServicePortSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -65,7 +66,7 @@ pub struct ServicePortSummary {
 }
 
 /// LoadBalancer ingress address assigned by `tailscale-operator`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub struct IngressEndpoint {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hostname: Option<String>,
@@ -74,7 +75,7 @@ pub struct IngressEndpoint {
 }
 
 /// Synthesized external URL or socket endpoint derived from ingress + ports.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub struct ExternalUrl {
     pub url: String,
     pub scheme: String,
@@ -85,7 +86,7 @@ pub struct ExternalUrl {
 }
 
 /// Canonical domain view of a Kubernetes `v1/Service`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub struct ServiceSummary {
     pub namespace: String,
     pub name: String,
@@ -112,7 +113,7 @@ pub struct ServiceSummary {
 }
 
 /// Paginated/filtered Service summary collection with discovery metadata.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub struct ServiceSummaryList {
     pub discovery_scope: DiscoveryScope,
     pub namespaces: Vec<String>,

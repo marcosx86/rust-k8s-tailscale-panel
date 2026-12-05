@@ -1,0 +1,754 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "rust-k8s-tailscale-panel API",
+    "description": "Control panel API for discovering Kubernetes Services, toggling Tailscale LoadBalancer exposure, and polling tailscale-operator external URLs.",
+    "license": {
+      "name": ""
+    },
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/config": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "`GET /api/v1/config`: Returns public Tailscale & UI polling settings.",
+        "operationId": "get_config",
+        "responses": {
+          "200": {
+            "description": "Public configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfigResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services": {
+      "get": {
+        "tags": [
+          "services"
+        ],
+        "summary": "`GET /api/v1/services`: Lists all visible Kubernetes Services with optional filters.",
+        "operationId": "list_services",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tailscale_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible Kubernetes Services",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSummaryList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Kubernetes client not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services/{namespace}/{name}": {
+      "get": {
+        "tags": [
+          "services"
+        ],
+        "summary": "`GET /api/v1/services/{namespace}/{name}`: Fetches a single Service summary for status/URL polling.",
+        "operationId": "get_service",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "description": "Kubernetes Service namespace (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Kubernetes Service name (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Single Service summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid DNS-1123 identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Service not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/services/{namespace}/{name}/tailscale": {
+      "patch": {
+        "tags": [
+          "tailscale"
+        ],
+        "summary": "`PATCH /api/v1/services/{namespace}/{name}/tailscale`: Toggles Tailscale LoadBalancer exposure ON/OFF.",
+        "operationId": "toggle_tailscale",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "description": "Kubernetes Service namespace (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Kubernetes Service name (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleTailscaleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Service summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid DNS-1123 identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Service not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Guardrail blocked or concurrent conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "`GET /healthz`: Liveness probe returning `200 OK` whenever the HTTP server is responsive.",
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "description": "HTTP server is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthzResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "`GET /readyz`: Readiness probe returning `200 OK` when ready or `503 Service Unavailable`.",
+        "operationId": "readyz",
+        "responses": {
+          "200": {
+            "description": "Kubernetes client and Service discovery ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyzResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Kubernetes client unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyzResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiErrorBody": {
+        "type": "object",
+        "description": "Inner body of [`ApiErrorResponse`].",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {},
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "description": "Structured JSON error envelope returned by HTTP handlers.",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorBody"
+          }
+        }
+      },
+      "DiscoveryScope": {
+        "type": "string",
+        "description": "Scope under which Kubernetes Services were discovered.",
+        "enum": [
+          "cluster",
+          "namespaced"
+        ]
+      },
+      "ExternalUrl": {
+        "type": "object",
+        "description": "Synthesized external URL or socket endpoint derived from ingress + ports.",
+        "required": [
+          "url",
+          "scheme",
+          "host_kind",
+          "clickable"
+        ],
+        "properties": {
+          "clickable": {
+            "type": "boolean"
+          },
+          "host_kind": {
+            "$ref": "#/components/schemas/HostKind"
+          },
+          "port": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "scheme": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "GuardReason": {
+        "type": "string",
+        "description": "Reason a Kubernetes Service is blocked from Tailscale LoadBalancer mutation.",
+        "enum": [
+          "kubernetes_system_service",
+          "unsupported_service_type",
+          "tailscale_managed_proxy",
+          "foreign_load_balancer"
+        ]
+      },
+      "HealthzResponse": {
+        "type": "object",
+        "description": "Response body for `GET /healthz`.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "HostKind": {
+        "type": "string",
+        "description": "Type of host returned in `status.loadBalancer.ingress`.",
+        "enum": [
+          "hostname",
+          "ip"
+        ]
+      },
+      "IngressEndpoint": {
+        "type": "object",
+        "description": "LoadBalancer ingress address assigned by `tailscale-operator`.",
+        "properties": {
+          "hostname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PublicConfigResponse": {
+        "type": "object",
+        "description": "Public panel configuration exposed to the Web UI and API consumers.",
+        "required": [
+          "load_balancer_class",
+          "previous_type_annotation",
+          "poll_interval_ms",
+          "poll_timeout_ms"
+        ],
+        "properties": {
+          "load_balancer_class": {
+            "type": "string"
+          },
+          "poll_interval_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "poll_timeout_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "previous_type_annotation": {
+            "type": "string"
+          }
+        }
+      },
+      "ReadyzResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "status",
+              "discovery_scope"
+            ],
+            "properties": {
+              "discovery_scope": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status",
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "Response body for `GET /readyz`."
+      },
+      "ServicePortSummary": {
+        "type": "object",
+        "description": "Summary of an exposed Service port.",
+        "required": [
+          "port",
+          "protocol"
+        ],
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "node_port": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "target_port": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ServiceSummary": {
+        "type": "object",
+        "description": "Canonical domain view of a Kubernetes `v1/Service`.",
+        "required": [
+          "namespace",
+          "name",
+          "service_type",
+          "tailscale_enabled",
+          "can_toggle",
+          "sync_state",
+          "ports",
+          "ingress",
+          "external_urls",
+          "annotations"
+        ],
+        "properties": {
+          "annotations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "can_toggle": {
+            "type": "boolean"
+          },
+          "cluster_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_urls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalUrl"
+            }
+          },
+          "guard_reason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GuardReason"
+              }
+            ]
+          },
+          "ingress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngressEndpoint"
+            }
+          },
+          "load_balancer_class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServicePortSummary"
+            }
+          },
+          "previous_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resource_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_type": {
+            "type": "string"
+          },
+          "sync_state": {
+            "$ref": "#/components/schemas/SyncState"
+          },
+          "tailscale_enabled": {
+            "type": "boolean"
+          },
+          "uid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ServiceSummaryList": {
+        "type": "object",
+        "description": "Paginated/filtered Service summary collection with discovery metadata.",
+        "required": [
+          "discovery_scope",
+          "namespaces",
+          "warnings",
+          "total",
+          "services"
+        ],
+        "properties": {
+          "discovery_scope": {
+            "$ref": "#/components/schemas/DiscoveryScope"
+          },
+          "namespaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SyncState": {
+        "type": "string",
+        "description": "Synchronization status of Tailscale exposure with `tailscale-operator`.",
+        "enum": [
+          "disabled",
+          "pending",
+          "ready",
+          "conflict"
+        ]
+      },
+      "ToggleTailscaleRequest": {
+        "type": "object",
+        "description": "Payload for `PATCH /api/v1/services/{namespace}/{name}/tailscale`.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Liveness and readiness probes"
+    },
+    {
+      "name": "config",
+      "description": "Public UI and Tailscale panel settings"
+    },
+    {
+      "name": "services",
+      "description": "Kubernetes Service discovery and inspection"
+    },
+    {
+      "name": "tailscale",
+      "description": "Tailscale LoadBalancer exposure mutations"
+    }
+  ]
+}

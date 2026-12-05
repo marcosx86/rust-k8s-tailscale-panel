@@ -4,15 +4,16 @@ use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 use serde_json::Value;
 use thiserror::Error;
+use utoipa::ToSchema;
 
 /// Structured JSON error envelope returned by HTTP handlers.
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, ToSchema)]
 pub struct ApiErrorResponse {
     pub error: ApiErrorBody,
 }
 
 /// Inner body of [`ApiErrorResponse`].
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq, ToSchema)]
 pub struct ApiErrorBody {
     pub code: String,
     pub message: String,
