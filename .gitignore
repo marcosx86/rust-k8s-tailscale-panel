@@ -1,0 +1,21 @@
+# Rust build & cache artifacts
+/target/
+/.cache/
+
+# Local environment and configuration overrides (never commit secrets)
+.env
+.env.*
+!.env.example
+config.toml
+*.local.toml
+
+# Kubernetes & Tailscale credentials / keys / certificates
+*kubeconfig*
+*.kubeconfig
+*.pem
+*.key
+*.crt
+
+# OS & editor junk
+.DS_Store
+Thumbs.db

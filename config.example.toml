@@ -1,0 +1,40 @@
+# rust-k8s-tailscale-panel Configuration Example
+# Copy to `config.toml` for local overrides. Never commit `config.toml`.
+
+[server]
+host = "0.0.0.0"
+port = 8080
+
+[log]
+# Supported levels: trace, debug, info, warn, error
+level = "info"
+# Supported formats: pretty, json
+format = "pretty"
+
+[kubernetes]
+# Client initialization mode: "auto" | "in_cluster" | "kubeconfig"
+mode = "auto"
+# Optional explicit kubeconfig path (used when mode is "kubeconfig" or fallback in "auto")
+# kubeconfig_path = "/path/to/kubeconfig"
+# Optional kubeconfig context override
+# context = "my-cluster-context"
+# Explicit namespaces to query when cluster-wide Service listing returns 403 Forbidden
+namespaces = []
+# Namespaces excluded from UI/API visibility (still subject to RBAC)
+exclude_namespaces = []
+# Path to mounted ServiceAccount namespace file inside a Kubernetes Pod
+pod_namespace_path = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
+
+[tailscale]
+# Kubernetes Service spec.loadBalancerClass managed by tailscale-operator
+load_balancer_class = "tailscale"
+# Annotation storing the Service type prior to enabling Tailscale LoadBalancer
+previous_type_annotation = "tailscale-panel.io/previous-type"
+# Annotation storing explicit NodePort mappings when reverting a NodePort Service
+previous_node_ports_annotation = "tailscale-panel.io/previous-node-ports"
+
+[ui]
+# Initial polling interval in milliseconds while waiting for tailscale-operator ingress sync
+poll_interval_ms = 2000
+# Maximum polling window in milliseconds before UI shows a manual retry prompt
+poll_timeout_ms = 120000
