@@ -1,11 +1,15 @@
 use std::net::SocketAddr;
 
 use anyhow::Context;
+use rust_k8s_tailscale_panel::k8s::client::build_kube_client;
+use rust_k8s_tailscale_panel::k8s::repository::{
+    KubeClientBackend, KubeServiceRepository, ServiceRepository,
+};
 use rust_k8s_tailscale_panel::telemetry::{init_telemetry, log_startup_config};
 use rust_k8s_tailscale_panel::{AppConfig, AppState, ReadinessState, build_router};
 use tokio::net::TcpListener;
 use tokio::signal;
-use tracing::info;
+use tracing::{info, warn};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -17,13 +21,8 @@ async fn main() -> anyhow::Result<()> {
         .parse()
         .context("invalid server bind address")?;
 
-    // Kubernetes client & discovery readiness wiring is added in Spec 01.
-    let state = AppState::new(
-        config,
-        ReadinessState::Ready {
-            discovery_scope: "uninitialized".to_owned(),
-        },
-    );
+    let readiness = probe_initial_readiness(&config).await;
+    let state = AppState::new(config, readiness);
 
     let app = build_router(state);
     let listener = TcpListener::bind(bind_addr)
@@ -37,6 +36,37 @@ async fn main() -> anyhow::Result<()> {
         .context("HTTP server exited with error")?;
 
     Ok(())
+}
+
+async fn probe_initial_readiness(config: &AppConfig) -> ReadinessState {
+    match build_kube_client(&config.kubernetes).await {
+        Ok((client, default_ns)) => {
+            let pod_ns_env = std::env::var("POD_NAMESPACE").ok();
+            let repo = KubeServiceRepository::new(
+                KubeClientBackend::new(client),
+                config.kubernetes.clone(),
+                pod_ns_env,
+                default_ns,
+            );
+            match repo.check_readiness().await {
+                Ok(scope) => ReadinessState::Ready {
+                    discovery_scope: scope.as_str().to_owned(),
+                },
+                Err(err) => {
+                    warn!(error = %err, "initial Kubernetes service discovery probe failed");
+                    ReadinessState::NotReady {
+                        reason: err.to_string(),
+                    }
+                }
+            }
+        }
+        Err(err) => {
+            warn!(error = %err, "Kubernetes client initialization failed");
+            ReadinessState::NotReady {
+                reason: err.to_string(),
+            }
+        }
+    }
 }
 
 async fn shutdown_signal() {
