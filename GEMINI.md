@@ -23,12 +23,12 @@
 
 ## 2. MANDATORY: Spec-Driven Development (`SPEC.md` -> `specs/` -> Implementation)
 
-**Hard Directive:** This repository follows strict spec-driven development. Architecture and feature specifications live in `specs/00`–`05` and originate from [`SPEC.md`](SPEC.md).
+**Hard Directive:** This repository follows strict spec-driven development. Architecture and feature specifications live in `specs/00`–`09` and originate from [`SPEC.md`](SPEC.md) and [`ROADMAP.md`](ROADMAP.md).
 
 ### Workflow Rules
 
 1. **Source of Truth:**
-   - Treat `SPEC.md`, `specs/00`–`05`, and [`openapi/openapi.json`](openapi/openapi.json) as the canonical specification for architecture, API/data contracts, configuration, toolchain conventions, non-negotiables, and observable behavior.
+   - Treat `SPEC.md`, `specs/00`–`09`, [`ROADMAP.md`](ROADMAP.md), and [`openapi/openapi.json`](openapi/openapi.json) as the canonical specification for architecture, API/data contracts, configuration, toolchain conventions, non-negotiables, and observable behavior.
 2. **Discuss & Confirm Before Editing:**
    - Any proposed modification to behavior, architecture, schemas, API contracts, configuration, or repository structure **MUST** first be discussed with concrete suggestions and explicitly confirmed by the user before modifying `SPEC.md` or `specs/*.md`.
 3. **Propagate in Strict Order (`SPEC.md` / `specs/` -> Project):**
@@ -39,7 +39,7 @@
 
 ## 3. MANDATORY: Use-Case Driven Test Coverage
 
-**Hard Directive:** Every feature and modification must have automated test coverage modeled around concrete use cases aligned with [`SPEC.md`](SPEC.md) and `specs/00`–`05`.
+**Hard Directive:** Every feature and modification must have automated test coverage modeled around concrete use cases aligned with [`SPEC.md`](SPEC.md) and `specs/00`–`09`.
 
 ### Testing Rules
 
