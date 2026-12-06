@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::api::AppState;
+use crate::api::ingresses::Capabilities;
 use crate::config::is_valid_dns_1123_label;
 use crate::domain::service::{ServiceSummary, ServiceSummaryList};
 use crate::domain::tailscale::{AnnotationPatch, TailscaleServiceManager};
@@ -17,6 +18,7 @@ pub struct PublicConfigResponse {
     pub poll_interval_ms: u64,
     pub poll_timeout_ms: u64,
     pub sse_enabled: bool,
+    pub capabilities: Capabilities,
 }
 
 /// Optional query filters for `GET /api/v1/services`.
@@ -60,7 +62,7 @@ fn require_manager(state: &AppState) -> Result<&TailscaleServiceManager, AppErro
     })
 }
 
-fn validate_dns_1123(field: &str, value: &str) -> Result<(), AppError> {
+pub(crate) fn validate_dns_1123(field: &str, value: &str) -> Result<(), AppError> {
     if !is_valid_dns_1123_label(value) {
         return Err(AppError::Validation(format!(
             "invalid {field} '{value}': must be a valid Kubernetes DNS-1123 label"
@@ -85,6 +87,7 @@ pub async fn get_config(State(state): State<AppState>) -> Json<PublicConfigRespo
         poll_interval_ms: state.config.ui.poll_interval_ms,
         poll_timeout_ms: state.config.ui.poll_timeout_ms,
         sse_enabled: state.config.ui.sse_enabled,
+        capabilities: state.capabilities,
     })
 }
 

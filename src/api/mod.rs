@@ -1,5 +1,6 @@
 pub mod events;
 pub mod health;
+pub mod ingresses;
 pub mod openapi;
 pub mod services;
 
@@ -12,11 +13,15 @@ use tower_http::trace::TraceLayer;
 
 use crate::api::events::stream_events;
 use crate::api::health::{ReadinessState, healthz, readyz};
+use crate::api::ingresses::{
+    Capabilities, get_capabilities, get_ingress, list_ingresses, toggle_funnel,
+};
 use crate::api::openapi::get_openapi_json;
 use crate::api::services::{
     get_config, get_service, list_services, toggle_tailscale, update_tailscale_annotations,
 };
 use crate::config::AppConfig;
+use crate::domain::ingress::TailscaleIngressManager;
 use crate::domain::tailscale::TailscaleServiceManager;
 use crate::k8s::watcher::EventHub;
 use crate::ui::{app_js, index_html, styles_css};
@@ -27,7 +32,9 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub readiness: Arc<RwLock<ReadinessState>>,
     pub manager: Option<Arc<TailscaleServiceManager>>,
+    pub ingress_manager: Option<Arc<TailscaleIngressManager>>,
     pub event_hub: Option<Arc<EventHub>>,
+    pub capabilities: Capabilities,
 }
 
 impl AppState {
@@ -37,7 +44,9 @@ impl AppState {
             config: Arc::new(config),
             readiness: Arc::new(RwLock::new(readiness)),
             manager: None,
+            ingress_manager: None,
             event_hub: None,
+            capabilities: Capabilities::default(),
         }
     }
 
@@ -51,13 +60,27 @@ impl AppState {
             config: Arc::new(config),
             readiness: Arc::new(RwLock::new(readiness)),
             manager: Some(manager),
+            ingress_manager: None,
             event_hub: None,
+            capabilities: Capabilities::default(),
         }
     }
 
     /// Attaches an [`EventHub`] for real-time SSE streaming (`/api/v1/events`).
     pub fn with_event_hub(mut self, hub: Arc<EventHub>) -> Self {
         self.event_hub = Some(hub);
+        self
+    }
+
+    /// Attaches a [`TailscaleIngressManager`] for Layer 7 Ingress & Funnel endpoints.
+    pub fn with_ingress_manager(mut self, manager: Arc<TailscaleIngressManager>) -> Self {
+        self.ingress_manager = Some(manager);
+        self
+    }
+
+    /// Sets discovered optional RBAC capabilities.
+    pub fn with_capabilities(mut self, capabilities: Capabilities) -> Self {
+        self.capabilities = capabilities;
         self
     }
 }
@@ -71,6 +94,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/api/v1/config", get(get_config))
+        .route("/api/v1/capabilities", get(get_capabilities))
         .route("/api/v1/events", get(stream_events))
         .route("/api/v1/services", get(list_services))
         .route("/api/v1/services/{namespace}/{name}", get(get_service))
@@ -81,6 +105,12 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/services/{namespace}/{name}/annotations",
             patch(update_tailscale_annotations),
+        )
+        .route("/api/v1/ingresses", get(list_ingresses))
+        .route("/api/v1/ingresses/{namespace}/{name}", get(get_ingress))
+        .route(
+            "/api/v1/ingresses/{namespace}/{name}/funnel",
+            patch(toggle_funnel),
         )
         .route("/api/v1/openapi.json", get(get_openapi_json))
         .layer(TraceLayer::new_for_http())

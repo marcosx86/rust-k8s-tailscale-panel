@@ -3,9 +3,11 @@ use axum::response::{IntoResponse, Response};
 use utoipa::OpenApi;
 
 use crate::api::health::{HealthzResponse, ReadyzResponse};
+use crate::api::ingresses::{Capabilities, ToggleFunnelRequest};
 use crate::api::services::{
     PublicConfigResponse, ToggleTailscaleRequest, UpdateTailscaleAnnotationsRequest,
 };
+use crate::domain::ingress::{IngressSummary, IngressSummaryList};
 use crate::domain::service::{
     DiscoveryScope, ExternalUrl, GuardReason, HostKind, IngressEndpoint, ServicePortSummary,
     ServiceSummary, ServiceSummaryList, SyncState,
@@ -24,10 +26,14 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         crate::api::health::healthz,
         crate::api::health::readyz,
         crate::api::services::get_config,
+        crate::api::ingresses::get_capabilities,
         crate::api::services::list_services,
         crate::api::services::get_service,
         crate::api::services::toggle_tailscale,
         crate::api::services::update_tailscale_annotations,
+        crate::api::ingresses::list_ingresses,
+        crate::api::ingresses::get_ingress,
+        crate::api::ingresses::toggle_funnel,
         crate::api::events::stream_events,
     ),
     components(
@@ -35,8 +41,10 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
             HealthzResponse,
             ReadyzResponse,
             PublicConfigResponse,
+            Capabilities,
             ToggleTailscaleRequest,
             UpdateTailscaleAnnotationsRequest,
+            ToggleFunnelRequest,
             DiscoveryScope,
             GuardReason,
             SyncState,
@@ -46,6 +54,8 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
             ExternalUrl,
             ServiceSummary,
             ServiceSummaryList,
+            IngressSummary,
+            IngressSummaryList,
             ApiErrorResponse,
             ApiErrorBody
         )
@@ -55,6 +65,7 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         (name = "config", description = "Public UI and Tailscale panel settings"),
         (name = "services", description = "Kubernetes Service discovery and inspection"),
         (name = "tailscale", description = "Tailscale LoadBalancer exposure mutations"),
+        (name = "ingresses", description = "Layer 7 Tailscale Ingress and Funnel management"),
         (name = "events", description = "Real-time Kubernetes watch updates via SSE")
     )
 )]

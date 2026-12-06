@@ -24,45 +24,86 @@
     <div id="warnings-banner" class="banner banner-warn hidden" role="status"></div>
     <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
 
-    <section class="toolbar" aria-label="Service filters">
-      <label class="field">
-        <span class="sr-only">Search services</span>
-        <input id="search-input" type="search" placeholder="Filter by namespace, service, or URL..." autocomplete="off">
-      </label>
+    <nav class="tab-bar" aria-label="Resource views">
+      <button id="tab-services" type="button" class="tab-btn active" aria-selected="true">Services</button>
+      <button id="tab-ingresses" type="button" class="tab-btn hidden" aria-selected="false">Ingresses</button>
+    </nav>
 
-      <label class="field">
-        <span class="sr-only">Filter by namespace</span>
-        <select id="namespace-filter">
-          <option value="">All namespaces</option>
-        </select>
-      </label>
+    <section id="services-view">
+      <section class="toolbar" aria-label="Service filters">
+        <label class="field">
+          <span class="sr-only">Search services</span>
+          <input id="search-input" type="search" placeholder="Filter by namespace, service, or URL..." autocomplete="off">
+        </label>
 
-      <label class="checkbox-field">
-        <input id="tailscale-only" type="checkbox">
-        <span>Tailscale only</span>
-      </label>
+        <label class="field">
+          <span class="sr-only">Filter by namespace</span>
+          <select id="namespace-filter">
+            <option value="">All namespaces</option>
+          </select>
+        </label>
 
-      <button id="refresh-btn" type="button" class="btn btn-secondary">Refresh</button>
+        <label class="checkbox-field">
+          <input id="tailscale-only" type="checkbox">
+          <span>Tailscale only</span>
+        </label>
+
+        <button id="refresh-btn" type="button" class="btn btn-secondary">Refresh</button>
+      </section>
+
+      <main class="table-card">
+        <table class="services-table">
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Type &amp; Class</th>
+              <th>Ports</th>
+              <th>Tailscale</th>
+              <th>External URL &amp; Sync</th>
+            </tr>
+          </thead>
+          <tbody id="services-tbody">
+            <tr>
+              <td colspan="5" class="empty-cell">Loading Services...</td>
+            </tr>
+          </tbody>
+        </table>
+      </main>
     </section>
 
-    <main class="table-card">
-      <table class="services-table">
-        <thead>
-          <tr>
-            <th>Service</th>
-            <th>Type &amp; Class</th>
-            <th>Ports</th>
-            <th>Tailscale</th>
-            <th>External URL &amp; Sync</th>
-          </tr>
-        </thead>
-        <tbody id="services-tbody">
-          <tr>
-            <td colspan="5" class="empty-cell">Loading Services...</td>
-          </tr>
-        </tbody>
-      </table>
-    </main>
+    <section id="ingresses-view" class="hidden">
+      <section class="toolbar" aria-label="Ingress controls">
+        <span class="muted-text">Layer 7 HTTPS Ingresses managed by <code>tailscale</code> class</span>
+        <button id="refresh-ingresses-btn" type="button" class="btn btn-secondary">Refresh Ingresses</button>
+      </section>
+
+      <section class="table-card">
+        <table class="services-table">
+          <thead>
+            <tr>
+              <th>Ingress</th>
+              <th>Class &amp; Hosts</th>
+              <th>Public Funnel</th>
+              <th>External HTTPS URL &amp; Sync</th>
+            </tr>
+          </thead>
+          <tbody id="ingresses-tbody">
+            <tr>
+              <td colspan="4" class="empty-cell">Loading Ingresses...</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </section>
+
+    <dialog id="funnel-confirm-dialog" class="confirm-dialog" aria-labelledby="funnel-dialog-title">
+      <h2 id="funnel-dialog-title">Enable Public Tailscale Funnel?</h2>
+      <p id="funnel-dialog-body">Enabling Tailscale Funnel exposes this Ingress to the public internet.</p>
+      <div class="dialog-actions">
+        <button id="funnel-cancel-btn" type="button" class="btn">Cancel</button>
+        <button id="funnel-confirm-btn" type="button" class="btn btn-danger">Expose to Public Internet</button>
+      </div>
+    </dialog>
   </div>
 </body>
 </html>

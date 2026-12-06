@@ -4,9 +4,14 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
+use rust_k8s_tailscale_panel::api::ingresses::Capabilities;
 use rust_k8s_tailscale_panel::api::openapi::export_openapi_json;
+use rust_k8s_tailscale_panel::domain::ingress::TailscaleIngressManager;
 use rust_k8s_tailscale_panel::domain::tailscale::TailscaleServiceManager;
 use rust_k8s_tailscale_panel::k8s::client::build_kube_client;
+use rust_k8s_tailscale_panel::k8s::ingress_repository::{
+    IngressRepository, KubeClientIngressBackend, KubeIngressRepository,
+};
 use rust_k8s_tailscale_panel::k8s::repository::{
     KubeClientBackend, KubeServiceRepository, ServiceRepository,
 };
@@ -83,7 +88,27 @@ async fn build_app_state(config: AppConfig) -> AppState {
             };
 
             let manager = Arc::new(TailscaleServiceManager::new(repo, config.tailscale.clone()));
-            let mut app_state = AppState::with_manager(config.clone(), readiness, manager);
+            let ingress_repo: Arc<dyn IngressRepository> = Arc::new(KubeIngressRepository::new(
+                KubeClientIngressBackend::new(client.clone()),
+                config.kubernetes.clone(),
+                pod_ns_env.clone(),
+                default_ns.clone(),
+            ));
+            let ingress_manager = Arc::new(TailscaleIngressManager::new(
+                ingress_repo,
+                config.tailscale.clone(),
+            ));
+            let ingress_capable = ingress_manager.check_capability().await;
+            if !ingress_capable {
+                info!("Ingress listing returned 403 Forbidden; Ingress tab disabled gracefully");
+            }
+
+            let mut app_state = AppState::with_manager(config.clone(), readiness, manager)
+                .with_ingress_manager(ingress_manager)
+                .with_capabilities(Capabilities {
+                    ingress: ingress_capable,
+                    crds: false,
+                });
 
             if config.ui.sse_enabled
                 && let Some(scope) = discovered_scope

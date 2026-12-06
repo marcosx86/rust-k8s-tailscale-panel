@@ -9,6 +9,27 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/capabilities": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "`GET /api/v1/capabilities`: Reports optional RBAC-gated feature availability.",
+        "operationId": "get_capabilities",
+        "responses": {
+          "200": {
+            "description": "Discovered RBAC capabilities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Capabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/config": {
       "get": {
         "tags": [
@@ -46,6 +67,252 @@
           },
           "503": {
             "description": "SSE disabled or event hub unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingresses": {
+      "get": {
+        "tags": [
+          "ingresses"
+        ],
+        "summary": "`GET /api/v1/ingresses`: Lists visible `networking.k8s.io/v1` Ingress resources.",
+        "operationId": "list_ingresses",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visible Kubernetes Ingresses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngressSummaryList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ingress manager not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingresses/{namespace}/{name}": {
+      "get": {
+        "tags": [
+          "ingresses"
+        ],
+        "summary": "`GET /api/v1/ingresses/{namespace}/{name}`: Fetches a single Ingress summary.",
+        "operationId": "get_ingress",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "description": "Kubernetes Ingress namespace (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Kubernetes Ingress name (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Single Ingress summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngressSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid DNS-1123 identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingress not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingresses/{namespace}/{name}/funnel": {
+      "patch": {
+        "tags": [
+          "ingresses"
+        ],
+        "summary": "`PATCH /api/v1/ingresses/{namespace}/{name}/funnel`: Toggles Tailscale Funnel (`tailscale.com/funnel`).",
+        "operationId": "toggle_funnel",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "description": "Kubernetes Ingress namespace (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Kubernetes Ingress name (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToggleFunnelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Ingress summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngressSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid DNS-1123 identifier or missing public exposure confirmation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingress not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Guardrail blocked or concurrent conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
             "content": {
               "application/json": {
                 "schema": {
@@ -510,6 +777,22 @@
           }
         }
       },
+      "Capabilities": {
+        "type": "object",
+        "description": "Optional RBAC-gated capabilities discovered at startup or runtime.",
+        "required": [
+          "ingress",
+          "crds"
+        ],
+        "properties": {
+          "crds": {
+            "type": "boolean"
+          },
+          "ingress": {
+            "type": "boolean"
+          }
+        }
+      },
       "DiscoveryScope": {
         "type": "string",
         "description": "Scope under which Kubernetes Services were discovered.",
@@ -597,6 +880,96 @@
           }
         }
       },
+      "IngressSummary": {
+        "type": "object",
+        "description": "Canonical summary of a Kubernetes `networking.k8s.io/v1` `Ingress`.",
+        "required": [
+          "namespace",
+          "name",
+          "tailscale_managed",
+          "funnel_enabled",
+          "can_toggle_funnel",
+          "tls_hosts",
+          "external_urls",
+          "sync_state"
+        ],
+        "properties": {
+          "can_toggle_funnel": {
+            "type": "boolean"
+          },
+          "external_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "funnel_enabled": {
+            "type": "boolean"
+          },
+          "ingress_class_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "sync_state": {
+            "$ref": "#/components/schemas/SyncState"
+          },
+          "tailscale_managed": {
+            "type": "boolean"
+          },
+          "tls_hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "IngressSummaryList": {
+        "type": "object",
+        "description": "Collection of discovered Ingress summaries with RBAC scope metadata.",
+        "required": [
+          "discovery_scope",
+          "namespaces",
+          "warnings",
+          "total",
+          "ingresses"
+        ],
+        "properties": {
+          "discovery_scope": {
+            "$ref": "#/components/schemas/DiscoveryScope"
+          },
+          "ingresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IngressSummary"
+            }
+          },
+          "namespaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "PublicConfigResponse": {
         "type": "object",
         "description": "Public panel configuration exposed to the Web UI and API consumers.",
@@ -605,9 +978,13 @@
           "previous_type_annotation",
           "poll_interval_ms",
           "poll_timeout_ms",
-          "sse_enabled"
+          "sse_enabled",
+          "capabilities"
         ],
         "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
           "load_balancer_class": {
             "type": "string"
           },
@@ -869,6 +1246,21 @@
           "conflict"
         ]
       },
+      "ToggleFunnelRequest": {
+        "type": "object",
+        "description": "Payload for `PATCH /api/v1/ingresses/{namespace}/{name}/funnel`.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "confirm_public_exposure": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "ToggleTailscaleRequest": {
         "type": "object",
         "description": "Payload for `PATCH /api/v1/services/{namespace}/{name}/tailscale`.",
@@ -923,6 +1315,10 @@
     {
       "name": "tailscale",
       "description": "Tailscale LoadBalancer exposure mutations"
+    },
+    {
+      "name": "ingresses",
+      "description": "Layer 7 Tailscale Ingress and Funnel management"
     },
     {
       "name": "events",

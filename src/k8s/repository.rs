@@ -214,7 +214,7 @@ impl<B: KubeServiceBackend> KubeServiceRepository<B> {
     }
 }
 
-fn map_kube_error(err: kube::Error) -> AppError {
+pub(crate) fn map_kube_error(err: kube::Error) -> AppError {
     match err {
         kube::Error::Api(api_err) => match api_err.code {
             403 => AppError::Forbidden(api_err.message),

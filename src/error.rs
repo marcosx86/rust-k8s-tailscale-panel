@@ -30,6 +30,9 @@ pub enum AppError {
     #[error("validation error: {0}")]
     Validation(String),
 
+    #[error("confirmation required: {0}")]
+    ConfirmationRequired(String),
+
     #[error("forbidden: {0}")]
     Forbidden(String),
 
@@ -69,6 +72,14 @@ impl AppError {
                 StatusCode::BAD_REQUEST,
                 ApiErrorBody {
                     code: "invalid_identifier".to_owned(),
+                    message: msg.clone(),
+                    details: None,
+                },
+            ),
+            Self::ConfirmationRequired(msg) => (
+                StatusCode::BAD_REQUEST,
+                ApiErrorBody {
+                    code: "confirmation_required".to_owned(),
                     message: msg.clone(),
                     details: None,
                 },

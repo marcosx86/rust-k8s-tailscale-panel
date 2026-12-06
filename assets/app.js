@@ -7,8 +7,12 @@
       poll_interval_ms: 2000,
       poll_timeout_ms: 120000,
       sse_enabled: true,
+      capabilities: { ingress: false, crds: false },
     },
     services: [],
+    ingresses: [],
+    activeTab: "services",
+    pendingFunnelTarget: null,
     inFlight: new Set(),
     expandedSettings: new Set(),
     pollers: new Map(), // key -> { timerId, startedAt, timedOut }
@@ -21,11 +25,21 @@
     lastUpdated: document.getElementById("last-updated"),
     warningsBanner: document.getElementById("warnings-banner"),
     errorBanner: document.getElementById("error-banner"),
+    tabServices: document.getElementById("tab-services"),
+    tabIngresses: document.getElementById("tab-ingresses"),
+    servicesView: document.getElementById("services-view"),
+    ingressesView: document.getElementById("ingresses-view"),
     searchInput: document.getElementById("search-input"),
     namespaceFilter: document.getElementById("namespace-filter"),
     tailscaleOnly: document.getElementById("tailscale-only"),
     refreshBtn: document.getElementById("refresh-btn"),
+    refreshIngressesBtn: document.getElementById("refresh-ingresses-btn"),
     tbody: document.getElementById("services-tbody"),
+    ingressesTbody: document.getElementById("ingresses-tbody"),
+    funnelDialog: document.getElementById("funnel-confirm-dialog"),
+    funnelDialogBody: document.getElementById("funnel-dialog-body"),
+    funnelCancelBtn: document.getElementById("funnel-cancel-btn"),
+    funnelConfirmBtn: document.getElementById("funnel-confirm-btn"),
   };
 
   const GUARD_LABELS = {
@@ -732,15 +746,201 @@
     }
   }
 
+  function switchTab(tab) {
+    state.activeTab = tab;
+    const isServices = tab === "services";
+    els.servicesView.classList.toggle("hidden", !isServices);
+    els.ingressesView.classList.toggle("hidden", isServices);
+    els.tabServices.classList.toggle("active", isServices);
+    els.tabServices.setAttribute("aria-selected", isServices ? "true" : "false");
+    els.tabIngresses.classList.toggle("active", !isServices);
+    els.tabIngresses.setAttribute("aria-selected", isServices ? "false" : "true");
+    if (!isServices) {
+      refreshIngresses();
+    }
+  }
+
+  async function patchFunnel(ing, enabled, confirmPublic) {
+    const key = `ingress:${svcKey(ing.namespace, ing.name)}`;
+    if (state.inFlight.has(key) || !ing.can_toggle_funnel) {
+      return;
+    }
+
+    state.inFlight.add(key);
+    showError("");
+    renderIngressesTable();
+
+    try {
+      const updated = await apiFetch(
+        `/api/v1/ingresses/${encodeURIComponent(ing.namespace)}/${encodeURIComponent(ing.name)}/funnel`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            enabled,
+            confirm_public_exposure: confirmPublic,
+          }),
+        }
+      );
+      const idx = state.ingresses.findIndex(
+        (i) => i.namespace === updated.namespace && i.name === updated.name
+      );
+      if (idx >= 0) {
+        state.ingresses[idx] = updated;
+      }
+    } catch (err) {
+      showError(err.message || "Failed to toggle Tailscale Funnel");
+    } finally {
+      state.inFlight.delete(key);
+      renderIngressesTable();
+    }
+  }
+
+  function requestFunnelToggle(ing) {
+    if (!ing.funnel_enabled) {
+      state.pendingFunnelTarget = ing;
+      els.funnelDialogBody.textContent = `Enabling Tailscale Funnel exposes ${ing.namespace}/${ing.name} to the public internet.`;
+      if (typeof els.funnelDialog.showModal === "function") {
+        els.funnelDialog.showModal();
+      }
+    } else {
+      patchFunnel(ing, false, false);
+    }
+  }
+
+  function renderIngressesTable() {
+    clearNode(els.ingressesTbody);
+    if (state.ingresses.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.className = "empty-cell";
+      td.textContent = "No Tailscale Ingresses visible.";
+      tr.appendChild(td);
+      els.ingressesTbody.appendChild(tr);
+      return;
+    }
+
+    for (const ing of state.ingresses) {
+      const key = `ingress:${svcKey(ing.namespace, ing.name)}`;
+      const isBusy = state.inFlight.has(key);
+      const tr = document.createElement("tr");
+
+      const tdId = document.createElement("td");
+      const nsDiv = document.createElement("div");
+      nsDiv.className = "svc-ns";
+      nsDiv.textContent = ing.namespace;
+      const nameDiv = document.createElement("div");
+      nameDiv.className = "svc-name";
+      nameDiv.textContent = ing.name;
+      tdId.append(nsDiv, nameDiv);
+
+      const tdHosts = document.createElement("td");
+      const chipWrap = document.createElement("div");
+      chipWrap.className = "chip-list";
+      chipWrap.appendChild(
+        createBadge(
+          ing.ingress_class_name || "default",
+          ing.tailscale_managed ? "badge-info" : "badge-muted"
+        )
+      );
+      for (const host of ing.tls_hosts || []) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = host;
+        chipWrap.appendChild(chip);
+      }
+      tdHosts.appendChild(chipWrap);
+
+      const tdFunnel = document.createElement("td");
+      const switchBtn = document.createElement("button");
+      switchBtn.type = "button";
+      switchBtn.className = "switch-btn";
+      switchBtn.setAttribute("role", "switch");
+      switchBtn.setAttribute("aria-checked", ing.funnel_enabled ? "true" : "false");
+      switchBtn.setAttribute(
+        "aria-label",
+        `Toggle public Tailscale Funnel for ${ing.namespace}/${ing.name}`
+      );
+      switchBtn.disabled = !ing.can_toggle_funnel || isBusy;
+      switchBtn.addEventListener("click", () => requestFunnelToggle(ing));
+      tdFunnel.appendChild(switchBtn);
+
+      const tdUrls = document.createElement("td");
+      const syncWrap = document.createElement("div");
+      syncWrap.className = "sync-row";
+      if (ing.sync_state === "ready") {
+        syncWrap.appendChild(
+          createBadge(ing.funnel_enabled ? "Public Funnel Ready" : "Tailnet Ready", "badge-ready")
+        );
+        for (const url of ing.external_urls || []) {
+          const item = document.createElement("div");
+          item.className = "url-item";
+          const link = document.createElement("a");
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = url;
+          item.appendChild(link);
+          syncWrap.appendChild(item);
+        }
+      } else if (ing.sync_state === "pending") {
+        syncWrap.appendChild(createBadge("Syncing...", "badge-pending"));
+      } else {
+        syncWrap.appendChild(createBadge("Not Tailscale-managed", "badge-muted"));
+      }
+      tdUrls.appendChild(syncWrap);
+
+      tr.append(tdId, tdHosts, tdFunnel, tdUrls);
+      els.ingressesTbody.appendChild(tr);
+    }
+  }
+
+  async function refreshIngresses() {
+    if (!state.config.capabilities || !state.config.capabilities.ingress) {
+      return;
+    }
+    els.refreshIngressesBtn.disabled = true;
+    showError("");
+    try {
+      const data = await apiFetch("/api/v1/ingresses");
+      state.ingresses = data.ingresses || [];
+      renderIngressesTable();
+    } catch (err) {
+      showError(err.message || "Failed to fetch Ingresses");
+    } finally {
+      els.refreshIngressesBtn.disabled = false;
+    }
+  }
+
   async function init() {
     els.searchInput.addEventListener("input", renderTable);
     els.namespaceFilter.addEventListener("change", renderTable);
     els.tailscaleOnly.addEventListener("change", renderTable);
     els.refreshBtn.addEventListener("click", refreshServices);
+    els.refreshIngressesBtn.addEventListener("click", refreshIngresses);
+    els.tabServices.addEventListener("click", () => switchTab("services"));
+    els.tabIngresses.addEventListener("click", () => switchTab("ingresses"));
+
+    els.funnelCancelBtn.addEventListener("click", () => {
+      state.pendingFunnelTarget = null;
+      els.funnelDialog.close();
+    });
+    els.funnelConfirmBtn.addEventListener("click", () => {
+      const target = state.pendingFunnelTarget;
+      state.pendingFunnelTarget = null;
+      els.funnelDialog.close();
+      if (target) {
+        patchFunnel(target, true, true);
+      }
+    });
 
     try {
       const cfg = await apiFetch("/api/v1/config");
       state.config = cfg;
+      if (cfg.capabilities && cfg.capabilities.ingress) {
+        els.tabIngresses.classList.remove("hidden");
+      }
     } catch {
       // Fallback to defaults if config endpoint is momentarily unreachable
     }
