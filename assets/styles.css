@@ -335,3 +335,39 @@ body {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
 }
+
+.settings-drawer-row td {
+  background: var(--surface-alt);
+}
+
+.settings-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  min-width: 170px;
+  flex: 1 1 170px;
+}
+
+.settings-field input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: 0.85rem;
+}
+
+.settings-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

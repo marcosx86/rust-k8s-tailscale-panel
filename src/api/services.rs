@@ -6,7 +6,7 @@ use utoipa::{IntoParams, ToSchema};
 use crate::api::AppState;
 use crate::config::is_valid_dns_1123_label;
 use crate::domain::service::{ServiceSummary, ServiceSummaryList};
-use crate::domain::tailscale::TailscaleServiceManager;
+use crate::domain::tailscale::{AnnotationPatch, TailscaleServiceManager};
 use crate::error::AppError;
 
 /// Public panel configuration exposed to the Web UI and API consumers.
@@ -30,6 +30,27 @@ pub struct ListServicesQuery {
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct ToggleTailscaleRequest {
     pub enabled: bool,
+}
+
+/// Payload for `PATCH /api/v1/services/{namespace}/{name}/annotations`.
+#[derive(Debug, Clone, Default, Deserialize, Serialize, ToSchema)]
+pub struct UpdateTailscaleAnnotationsRequest {
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    #[schema(value_type = Option<String>, nullable = true)]
+    pub hostname: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    #[schema(value_type = Option<String>, nullable = true)]
+    pub proxy_group: Option<Option<String>>,
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    #[schema(value_type = Option<String>, nullable = true)]
+    pub proxy_class: Option<Option<String>>,
+}
+
+fn deserialize_double_option<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Ok(Some(Option::<String>::deserialize(deserializer)?))
 }
 
 fn require_manager(state: &AppState) -> Result<&TailscaleServiceManager, AppError> {
@@ -181,6 +202,44 @@ pub async fn toggle_tailscale(
     let mgr = require_manager(&state)?;
     let updated = mgr
         .set_tailscale_enabled(&namespace, &name, payload.enabled)
+        .await?;
+    Ok(Json(updated))
+}
+
+/// `PATCH /api/v1/services/{namespace}/{name}/annotations`: Updates Tailscale hostname, ProxyGroup, and ProxyClass annotations.
+#[utoipa::path(
+    patch,
+    path = "/api/v1/services/{namespace}/{name}/annotations",
+    tag = "tailscale",
+    params(
+        ("namespace" = String, Path, description = "Kubernetes Service namespace (DNS-1123 label)"),
+        ("name" = String, Path, description = "Kubernetes Service name (DNS-1123 label)")
+    ),
+    request_body = UpdateTailscaleAnnotationsRequest,
+    responses(
+        (status = 200, description = "Updated Service summary", body = ServiceSummary),
+        (status = 400, description = "Invalid DNS-1123 identifier or annotation value", body = crate::error::ApiErrorResponse),
+        (status = 403, description = "Kubernetes RBAC forbidden", body = crate::error::ApiErrorResponse),
+        (status = 404, description = "Service not found", body = crate::error::ApiErrorResponse),
+        (status = 409, description = "Guardrail blocked or concurrent conflict", body = crate::error::ApiErrorResponse),
+        (status = 502, description = "Kubernetes upstream error", body = crate::error::ApiErrorResponse)
+    )
+)]
+pub async fn update_tailscale_annotations(
+    State(state): State<AppState>,
+    Path((namespace, name)): Path<(String, String)>,
+    Json(payload): Json<UpdateTailscaleAnnotationsRequest>,
+) -> Result<Json<ServiceSummary>, AppError> {
+    validate_dns_1123("namespace", &namespace)?;
+    validate_dns_1123("name", &name)?;
+    let mgr = require_manager(&state)?;
+    let patch = AnnotationPatch {
+        hostname: payload.hostname,
+        proxy_group: payload.proxy_group,
+        proxy_class: payload.proxy_class,
+    };
+    let updated = mgr
+        .update_tailscale_annotations(&namespace, &name, &patch)
         .await?;
     Ok(Json(updated))
 }

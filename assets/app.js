@@ -9,6 +9,7 @@
     },
     services: [],
     inFlight: new Set(),
+    expandedSettings: new Set(),
     pollers: new Map(), // key -> { timerId, startedAt, timedOut }
   };
 
@@ -252,6 +253,126 @@
     }
   }
 
+  async function onSaveAnnotations(svc, payload) {
+    const key = svcKey(svc.namespace, svc.name);
+    if (state.inFlight.has(key) || !svc.can_toggle) {
+      return;
+    }
+
+    state.inFlight.add(key);
+    showError("");
+    renderTable();
+
+    try {
+      const updated = await apiFetch(
+        `/api/v1/services/${encodeURIComponent(svc.namespace)}/${encodeURIComponent(svc.name)}/annotations`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      upsertService(updated);
+      state.expandedSettings.delete(key);
+      if (updated.tailscale_enabled && updated.sync_state === "pending") {
+        schedulePoll(updated.namespace, updated.name, true);
+      }
+    } catch (err) {
+      showError(err.message || "Failed to update Tailscale annotations");
+    } finally {
+      state.inFlight.delete(key);
+      renderTable();
+    }
+  }
+
+  function renderSettingsRow(svc, isBusy) {
+    const tr = document.createElement("tr");
+    tr.className = "settings-drawer-row";
+    const td = document.createElement("td");
+    td.colSpan = 5;
+
+    const form = document.createElement("form");
+    form.className = "settings-form";
+
+    function makeField(labelText, placeholder, initialValue) {
+      const label = document.createElement("label");
+      label.className = "settings-field";
+      const title = document.createElement("span");
+      title.textContent = labelText;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.placeholder = placeholder;
+      input.value = initialValue || "";
+      input.disabled = isBusy;
+      label.append(title, input);
+      return { label, input };
+    }
+
+    const hostField = makeField(
+      "MagicDNS Hostname",
+      "e.g. grafana",
+      svc.tailscale_hostname
+    );
+    const groupField = makeField(
+      "ProxyGroup",
+      "e.g. ingress-proxies",
+      svc.proxy_group
+    );
+    const classField = makeField(
+      "ProxyClass",
+      "e.g. prod-proxies",
+      svc.proxy_class
+    );
+
+    const actions = document.createElement("div");
+    actions.className = "settings-actions";
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "submit";
+    saveBtn.className = "btn btn-small";
+    saveBtn.textContent = isBusy ? "Saving..." : "Save";
+    saveBtn.disabled = isBusy;
+
+    const clearBtn = document.createElement("button");
+    clearBtn.type = "button";
+    clearBtn.className = "btn btn-small";
+    clearBtn.textContent = "Clear";
+    clearBtn.disabled = isBusy;
+    clearBtn.addEventListener("click", () => {
+      onSaveAnnotations(svc, {
+        hostname: null,
+        proxy_group: null,
+        proxy_class: null,
+      });
+    });
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn btn-small";
+    cancelBtn.textContent = "Close";
+    cancelBtn.disabled = isBusy;
+    cancelBtn.addEventListener("click", () => {
+      state.expandedSettings.delete(svcKey(svc.namespace, svc.name));
+      renderTable();
+    });
+
+    actions.append(saveBtn, clearBtn, cancelBtn);
+    form.append(hostField.label, groupField.label, classField.label, actions);
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      onSaveAnnotations(svc, {
+        hostname: hostField.input.value.trim() || null,
+        proxy_group: groupField.input.value.trim() || null,
+        proxy_class: classField.input.value.trim() || null,
+      });
+    });
+
+    td.appendChild(form);
+    tr.appendChild(td);
+    return tr;
+  }
+
   function createBadge(text, className) {
     const span = document.createElement("span");
     span.className = `badge ${className}`;
@@ -396,6 +517,21 @@
           )
         );
       }
+      if (svc.tailscale_hostname) {
+        typeWrap.appendChild(
+          createBadge(`host: ${svc.tailscale_hostname}`, "badge-info")
+        );
+      }
+      if (svc.proxy_group) {
+        typeWrap.appendChild(
+          createBadge(`group: ${svc.proxy_group}`, "badge-muted")
+        );
+      }
+      if (svc.proxy_class) {
+        typeWrap.appendChild(
+          createBadge(`proxy-class: ${svc.proxy_class}`, "badge-muted")
+        );
+      }
       if (svc.previous_type) {
         const prev = document.createElement("div");
         prev.className = "muted-text";
@@ -444,6 +580,24 @@
       switchBtn.addEventListener("click", () => onToggleSwitch(svc));
       toggleWrap.appendChild(switchBtn);
 
+      if (svc.can_toggle) {
+        const settingsBtn = document.createElement("button");
+        settingsBtn.type = "button";
+        settingsBtn.className = "btn btn-small";
+        const isOpen = state.expandedSettings.has(key);
+        settingsBtn.textContent = isOpen ? "Hide Settings" : "Settings";
+        settingsBtn.disabled = isBusy;
+        settingsBtn.addEventListener("click", () => {
+          if (state.expandedSettings.has(key)) {
+            state.expandedSettings.delete(key);
+          } else {
+            state.expandedSettings.add(key);
+          }
+          renderTable();
+        });
+        toggleWrap.appendChild(settingsBtn);
+      }
+
       if (isBusy) {
         const busyText = document.createElement("span");
         busyText.className = "muted-text";
@@ -463,6 +617,9 @@
 
       tr.append(tdId, tdType, tdPorts, tdToggle, tdSync);
       els.tbody.appendChild(tr);
+      if (svc.can_toggle && state.expandedSettings.has(key)) {
+        els.tbody.appendChild(renderSettingsRow(svc, isBusy));
+      }
     }
   }
 

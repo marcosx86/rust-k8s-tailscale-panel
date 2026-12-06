@@ -5,12 +5,28 @@ use k8s_openapi::api::core::v1::Service;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::config::TailscaleConfig;
+use crate::config::{TailscaleConfig, is_valid_dns_1123_label};
 use crate::domain::service::{
     GuardReason, ServiceSummary, ServiceSummaryList, classify_guardrail, summarize_service,
 };
 use crate::error::AppError;
 use crate::k8s::repository::{ServiceMutation, ServiceRepository};
+
+pub const TAILSCALE_HOSTNAME_ANNOTATION: &str = "tailscale.com/hostname";
+pub const TAILSCALE_PROXY_GROUP_ANNOTATION: &str = "tailscale.com/proxy-group";
+pub const TAILSCALE_PROXY_CLASS_ANNOTATION: &str = "tailscale.com/proxy-class";
+
+/// Tri-state partial update for Tailscale Service annotations.
+///
+/// - `None`: leave the annotation untouched
+/// - `Some(None)` / `Some(Some(""))`: remove the annotation
+/// - `Some(Some(val))`: validate DNS-1123 and set the annotation
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AnnotationPatch {
+    pub hostname: Option<Option<String>>,
+    pub proxy_group: Option<Option<String>>,
+    pub proxy_class: Option<Option<String>>,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 struct SavedNodePort {
@@ -106,6 +122,118 @@ impl TailscaleServiceManager {
             ),
             details: None,
         })
+    }
+
+    /// Updates `tailscale.com/hostname`, `tailscale.com/proxy-group`, and
+    /// `tailscale.com/proxy-class` annotations on a toggleable Service.
+    pub async fn update_tailscale_annotations(
+        &self,
+        namespace: &str,
+        name: &str,
+        patch: &AnnotationPatch,
+    ) -> Result<ServiceSummary, AppError> {
+        let normalized_hostname = normalize_annotation_value("hostname", patch.hostname.as_ref())?;
+        let normalized_proxy_group =
+            normalize_annotation_value("proxy_group", patch.proxy_group.as_ref())?;
+        let normalized_proxy_class =
+            normalize_annotation_value("proxy_class", patch.proxy_class.as_ref())?;
+
+        for attempt in 0..2 {
+            let mut current = self.repo.get_service(namespace, name).await?;
+            if let Some(reason) = classify_guardrail(&current, &self.tailscale) {
+                return Err(guardrail_conflict(namespace, name, reason));
+            }
+
+            let mut annotations = current.metadata.annotations.take().unwrap_or_default();
+            let mut changed = false;
+
+            changed |= apply_annotation_change(
+                &mut annotations,
+                TAILSCALE_HOSTNAME_ANNOTATION,
+                &normalized_hostname,
+            );
+            changed |= apply_annotation_change(
+                &mut annotations,
+                TAILSCALE_PROXY_GROUP_ANNOTATION,
+                &normalized_proxy_group,
+            );
+            changed |= apply_annotation_change(
+                &mut annotations,
+                TAILSCALE_PROXY_CLASS_ANNOTATION,
+                &normalized_proxy_class,
+            );
+
+            current.metadata.annotations = (!annotations.is_empty()).then_some(annotations);
+
+            if !changed {
+                return Ok(summarize_service(&current, &self.tailscale));
+            }
+
+            match self
+                .repo
+                .mutate_service(
+                    namespace,
+                    name,
+                    &ServiceMutation::Replace(Box::new(current)),
+                )
+                .await
+            {
+                Ok(saved) => return Ok(summarize_service(&saved, &self.tailscale)),
+                Err(AppError::Conflict { code, .. }) if code == "conflict" && attempt == 0 => {
+                    continue;
+                }
+                Err(err) => return Err(err),
+            }
+        }
+
+        Err(AppError::Conflict {
+            code: "conflict".to_owned(),
+            message: format!(
+                "concurrent update conflict while updating annotations on Service {namespace}/{name}"
+            ),
+            details: None,
+        })
+    }
+}
+
+fn normalize_annotation_value(
+    field: &str,
+    input: Option<&Option<String>>,
+) -> Result<Option<Option<String>>, AppError> {
+    match input {
+        None => Ok(None),
+        Some(None) => Ok(Some(None)),
+        Some(Some(raw)) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                return Ok(Some(None));
+            }
+            if !is_valid_dns_1123_label(trimmed) {
+                return Err(AppError::Validation(format!(
+                    "invalid {field} '{trimmed}': must be a valid Kubernetes DNS-1123 label"
+                )));
+            }
+            Ok(Some(Some(trimmed.to_owned())))
+        }
+    }
+}
+
+fn apply_annotation_change(
+    annotations: &mut BTreeMap<String, String>,
+    key: &str,
+    desired: &Option<Option<String>>,
+) -> bool {
+    match desired {
+        None => false,
+        Some(None) => annotations.remove(key).is_some(),
+        Some(Some(value)) => {
+            if annotations.get(key) == Some(value) {
+                false
+            } else {
+                annotations.insert(key.to_owned(), value.clone());
+                true
+            }
+        }
     }
 }
 

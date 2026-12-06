@@ -3,7 +3,9 @@ use axum::response::{IntoResponse, Response};
 use utoipa::OpenApi;
 
 use crate::api::health::{HealthzResponse, ReadyzResponse};
-use crate::api::services::{PublicConfigResponse, ToggleTailscaleRequest};
+use crate::api::services::{
+    PublicConfigResponse, ToggleTailscaleRequest, UpdateTailscaleAnnotationsRequest,
+};
 use crate::domain::service::{
     DiscoveryScope, ExternalUrl, GuardReason, HostKind, IngressEndpoint, ServicePortSummary,
     ServiceSummary, ServiceSummaryList, SyncState,
@@ -25,6 +27,7 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         crate::api::services::list_services,
         crate::api::services::get_service,
         crate::api::services::toggle_tailscale,
+        crate::api::services::update_tailscale_annotations,
     ),
     components(
         schemas(
@@ -32,6 +35,7 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
             ReadyzResponse,
             PublicConfigResponse,
             ToggleTailscaleRequest,
+            UpdateTailscaleAnnotationsRequest,
             DiscoveryScope,
             GuardReason,
             SyncState,

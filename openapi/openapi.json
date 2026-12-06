@@ -197,6 +197,107 @@
         }
       }
     },
+    "/api/v1/services/{namespace}/{name}/annotations": {
+      "patch": {
+        "tags": [
+          "tailscale"
+        ],
+        "summary": "`PATCH /api/v1/services/{namespace}/{name}/annotations`: Updates Tailscale hostname, ProxyGroup, and ProxyClass annotations.",
+        "operationId": "update_tailscale_annotations",
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "description": "Kubernetes Service namespace (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Kubernetes Service name (DNS-1123 label)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTailscaleAnnotationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated Service summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid DNS-1123 identifier or annotation value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Kubernetes RBAC forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Service not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Guardrail blocked or concurrent conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/services/{namespace}/{name}/tailscale": {
       "patch": {
         "tags": [
@@ -648,6 +749,18 @@
               "null"
             ]
           },
+          "proxy_class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proxy_group": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "resource_version": {
             "type": [
               "string",
@@ -662,6 +775,12 @@
           },
           "tailscale_enabled": {
             "type": "boolean"
+          },
+          "tailscale_hostname": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "uid": {
             "type": [
@@ -728,6 +847,30 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "UpdateTailscaleAnnotationsRequest": {
+        "type": "object",
+        "description": "Payload for `PATCH /api/v1/services/{namespace}/{name}/annotations`.",
+        "properties": {
+          "hostname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proxy_class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proxy_group": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

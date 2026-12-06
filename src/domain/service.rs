@@ -105,6 +105,12 @@ pub struct ServiceSummary {
     pub can_toggle: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guard_reason: Option<GuardReason>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tailscale_hostname: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proxy_group: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proxy_class: Option<String>,
     pub sync_state: SyncState,
     pub ports: Vec<ServicePortSummary>,
     pub ingress: Vec<IngressEndpoint>,
@@ -264,6 +270,9 @@ pub fn summarize_service(svc: &Service, tailscale: &TailscaleConfig) -> ServiceS
     let previous_type = annotations
         .get(&tailscale.previous_type_annotation)
         .cloned();
+    let tailscale_hostname = annotations.get("tailscale.com/hostname").cloned();
+    let proxy_group = annotations.get("tailscale.com/proxy-group").cloned();
+    let proxy_class = annotations.get("tailscale.com/proxy-class").cloned();
 
     let ports: Vec<ServicePortSummary> = spec
         .and_then(|s| s.ports.as_ref())
@@ -325,6 +334,9 @@ pub fn summarize_service(svc: &Service, tailscale: &TailscaleConfig) -> ServiceS
         previous_type,
         can_toggle,
         guard_reason,
+        tailscale_hostname,
+        proxy_group,
+        proxy_class,
         sync_state,
         ports,
         ingress,

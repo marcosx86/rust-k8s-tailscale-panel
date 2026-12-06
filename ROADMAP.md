@@ -19,12 +19,12 @@ This roadmap tracks the completed `v0.1` foundation, the planned `v0.2` Tailscal
 
 ## Planned (`v0.2` — Tailscale Operator Integration & Real-Time Updates)
 
-| Spec | Feature | RBAC Impact |
-| :--- | :--- | :--- |
-| [`specs/06-service-hostname-and-proxy-annotations.md`](specs/06-service-hostname-and-proxy-annotations.md) | **Custom MagicDNS Hostname & HA `ProxyGroup` / `ProxyClass` Annotations** — Inline per-Service editor for `tailscale.com/hostname`, `tailscale.com/proxy-group`, and `tailscale.com/proxy-class` | **Zero extra RBAC** (`services` only) |
-| [`specs/07-realtime-watch-and-sse.md`](specs/07-realtime-watch-and-sse.md) | **Real-Time Watch & Server-Sent Events (`GET /api/v1/events`)** — Background `kube::runtime::watcher` streaming `Service` updates instantly to the UI with automatic polling fallback | **Zero extra RBAC** (uses existing `watch` verb on `services`) |
-| [`specs/08-ingress-and-funnel.md`](specs/08-ingress-and-funnel.md) | **Layer 7 HTTPS `Ingress` & Tailscale Funnel Management** — Inspect `ingressClassName: tailscale` Ingresses and toggle public internet exposure (`tailscale.com/funnel: "true"`) behind explicit confirmation | **Opt-in RBAC** (`networking.k8s.io/ingresses`); degrades gracefully on `403` |
-| [`specs/09-operator-crd-discovery.md`](specs/09-operator-crd-discovery.md) | **Operator CRD Discovery (`ProxyGroup`, `ProxyClass`, `Connector`)** — Populate `ProxyGroup`/`ProxyClass` dropdowns and display cluster `Connector` status (Subnet Routers, Exit Nodes, App Connectors) | **Opt-in RBAC** (`tailscale.com/*` read-only); degrades gracefully on `403`/`404` |
+| Spec | Feature | RBAC Impact | Status |
+| :--- | :--- | :--- | :--- |
+| [`specs/06-service-hostname-and-proxy-annotations.md`](specs/06-service-hostname-and-proxy-annotations.md) | **Custom MagicDNS Hostname & HA `ProxyGroup` / `ProxyClass` Annotations** — Inline per-Service editor for `tailscale.com/hostname`, `tailscale.com/proxy-group`, and `tailscale.com/proxy-class` | **Zero extra RBAC** (`services` only) | Done |
+| [`specs/07-realtime-watch-and-sse.md`](specs/07-realtime-watch-and-sse.md) | **Real-Time Watch & Server-Sent Events (`GET /api/v1/events`)** — Background `kube::runtime::watcher` streaming `Service` updates instantly to the UI with automatic polling fallback | **Zero extra RBAC** (uses existing `watch` verb on `services`) | Planned |
+| [`specs/08-ingress-and-funnel.md`](specs/08-ingress-and-funnel.md) | **Layer 7 HTTPS `Ingress` & Tailscale Funnel Management** — Inspect `ingressClassName: tailscale` Ingresses and toggle public internet exposure (`tailscale.com/funnel: "true"`) behind explicit confirmation | **Opt-in RBAC** (`networking.k8s.io/ingresses`); degrades gracefully on `403` | Planned |
+| [`specs/09-operator-crd-discovery.md`](specs/09-operator-crd-discovery.md) | **Operator CRD Discovery (`ProxyGroup`, `ProxyClass`, `Connector`)** — Populate `ProxyGroup`/`ProxyClass` dropdowns and display cluster `Connector` status (Subnet Routers, Exit Nodes, App Connectors) | **Opt-in RBAC** (`tailscale.com/*` read-only); degrades gracefully on `403`/`404` | Planned |
 
 ---
 

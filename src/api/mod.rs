@@ -11,7 +11,9 @@ use tower_http::trace::TraceLayer;
 
 use crate::api::health::{ReadinessState, healthz, readyz};
 use crate::api::openapi::get_openapi_json;
-use crate::api::services::{get_config, get_service, list_services, toggle_tailscale};
+use crate::api::services::{
+    get_config, get_service, list_services, toggle_tailscale, update_tailscale_annotations,
+};
 use crate::config::AppConfig;
 use crate::domain::tailscale::TailscaleServiceManager;
 use crate::ui::{app_js, index_html, styles_css};
@@ -62,6 +64,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/services/{namespace}/{name}/tailscale",
             patch(toggle_tailscale),
+        )
+        .route(
+            "/api/v1/services/{namespace}/{name}/annotations",
+            patch(update_tailscale_annotations),
         )
         .route("/api/v1/openapi.json", get(get_openapi_json))
         .layer(TraceLayer::new_for_http())
