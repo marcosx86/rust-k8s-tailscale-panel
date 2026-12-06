@@ -9,6 +9,9 @@ use rust_k8s_tailscale_panel::api::openapi::export_openapi_json;
 use rust_k8s_tailscale_panel::domain::ingress::TailscaleIngressManager;
 use rust_k8s_tailscale_panel::domain::tailscale::TailscaleServiceManager;
 use rust_k8s_tailscale_panel::k8s::client::build_kube_client;
+use rust_k8s_tailscale_panel::k8s::crd_repository::{
+    KubeClientCrdBackend, KubeTailscaleCrdRepository, TailscaleCrdRepository,
+};
 use rust_k8s_tailscale_panel::k8s::ingress_repository::{
     IngressRepository, KubeClientIngressBackend, KubeIngressRepository,
 };
@@ -103,11 +106,22 @@ async fn build_app_state(config: AppConfig) -> AppState {
                 info!("Ingress listing returned 403 Forbidden; Ingress tab disabled gracefully");
             }
 
+            let crd_repo: Arc<dyn TailscaleCrdRepository> = Arc::new(
+                KubeTailscaleCrdRepository::new(KubeClientCrdBackend::new(client.clone())),
+            );
+            let crds_capable = crd_repo.check_capability().await;
+            if !crds_capable {
+                info!(
+                    "Tailscale Operator CRDs unavailable or 403 Forbidden; CRD discovery disabled gracefully"
+                );
+            }
+
             let mut app_state = AppState::with_manager(config.clone(), readiness, manager)
                 .with_ingress_manager(ingress_manager)
+                .with_crd_repo(crd_repo)
                 .with_capabilities(Capabilities {
                     ingress: ingress_capable,
-                    crds: false,
+                    crds: crds_capable,
                 });
 
             if config.ui.sse_enabled

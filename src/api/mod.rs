@@ -1,3 +1,4 @@
+pub mod crds;
 pub mod events;
 pub mod health;
 pub mod ingresses;
@@ -11,6 +12,7 @@ use axum::routing::{get, patch};
 use tokio::sync::RwLock;
 use tower_http::trace::TraceLayer;
 
+use crate::api::crds::{list_connectors, list_proxy_classes, list_proxy_groups};
 use crate::api::events::stream_events;
 use crate::api::health::{ReadinessState, healthz, readyz};
 use crate::api::ingresses::{
@@ -23,6 +25,7 @@ use crate::api::services::{
 use crate::config::AppConfig;
 use crate::domain::ingress::TailscaleIngressManager;
 use crate::domain::tailscale::TailscaleServiceManager;
+use crate::k8s::crd_repository::TailscaleCrdRepository;
 use crate::k8s::watcher::EventHub;
 use crate::ui::{app_js, index_html, styles_css};
 
@@ -33,6 +36,7 @@ pub struct AppState {
     pub readiness: Arc<RwLock<ReadinessState>>,
     pub manager: Option<Arc<TailscaleServiceManager>>,
     pub ingress_manager: Option<Arc<TailscaleIngressManager>>,
+    pub crd_repo: Option<Arc<dyn TailscaleCrdRepository>>,
     pub event_hub: Option<Arc<EventHub>>,
     pub capabilities: Capabilities,
 }
@@ -45,6 +49,7 @@ impl AppState {
             readiness: Arc::new(RwLock::new(readiness)),
             manager: None,
             ingress_manager: None,
+            crd_repo: None,
             event_hub: None,
             capabilities: Capabilities::default(),
         }
@@ -61,6 +66,7 @@ impl AppState {
             readiness: Arc::new(RwLock::new(readiness)),
             manager: Some(manager),
             ingress_manager: None,
+            crd_repo: None,
             event_hub: None,
             capabilities: Capabilities::default(),
         }
@@ -75,6 +81,12 @@ impl AppState {
     /// Attaches a [`TailscaleIngressManager`] for Layer 7 Ingress & Funnel endpoints.
     pub fn with_ingress_manager(mut self, manager: Arc<TailscaleIngressManager>) -> Self {
         self.ingress_manager = Some(manager);
+        self
+    }
+
+    /// Attaches a [`TailscaleCrdRepository`] for `tailscale.com/v1alpha1` CRD discovery.
+    pub fn with_crd_repo(mut self, repo: Arc<dyn TailscaleCrdRepository>) -> Self {
+        self.crd_repo = Some(repo);
         self
     }
 
@@ -112,6 +124,9 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/ingresses/{namespace}/{name}/funnel",
             patch(toggle_funnel),
         )
+        .route("/api/v1/tailscale/proxy-groups", get(list_proxy_groups))
+        .route("/api/v1/tailscale/proxy-classes", get(list_proxy_classes))
+        .route("/api/v1/tailscale/connectors", get(list_connectors))
         .route("/api/v1/openapi.json", get(get_openapi_json))
         .layer(TraceLayer::new_for_http())
         .with_state(state)

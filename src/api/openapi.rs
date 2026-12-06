@@ -7,6 +7,10 @@ use crate::api::ingresses::{Capabilities, ToggleFunnelRequest};
 use crate::api::services::{
     PublicConfigResponse, ToggleTailscaleRequest, UpdateTailscaleAnnotationsRequest,
 };
+use crate::domain::crds::{
+    ConnectorListResponse, ConnectorSummary, ProxyClassListResponse, ProxyClassSummary,
+    ProxyGroupListResponse, ProxyGroupSummary,
+};
 use crate::domain::ingress::{IngressSummary, IngressSummaryList};
 use crate::domain::service::{
     DiscoveryScope, ExternalUrl, GuardReason, HostKind, IngressEndpoint, ServicePortSummary,
@@ -34,6 +38,9 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         crate::api::ingresses::list_ingresses,
         crate::api::ingresses::get_ingress,
         crate::api::ingresses::toggle_funnel,
+        crate::api::crds::list_proxy_groups,
+        crate::api::crds::list_proxy_classes,
+        crate::api::crds::list_connectors,
         crate::api::events::stream_events,
     ),
     components(
@@ -56,6 +63,12 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
             ServiceSummaryList,
             IngressSummary,
             IngressSummaryList,
+            ProxyGroupSummary,
+            ProxyGroupListResponse,
+            ProxyClassSummary,
+            ProxyClassListResponse,
+            ConnectorSummary,
+            ConnectorListResponse,
             ApiErrorResponse,
             ApiErrorBody
         )
@@ -66,6 +79,7 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         (name = "services", description = "Kubernetes Service discovery and inspection"),
         (name = "tailscale", description = "Tailscale LoadBalancer exposure mutations"),
         (name = "ingresses", description = "Layer 7 Tailscale Ingress and Funnel management"),
+        (name = "crds", description = "Read-only Tailscale Operator CRD discovery"),
         (name = "events", description = "Real-time Kubernetes watch updates via SSE")
     )
 )]

@@ -693,6 +693,129 @@
         }
       }
     },
+    "/api/v1/tailscale/connectors": {
+      "get": {
+        "tags": [
+          "crds"
+        ],
+        "summary": "`GET /api/v1/tailscale/connectors`: Lists `Connector` CRDs or returns `available: false` on 403/404.",
+        "operationId": "list_connectors",
+        "responses": {
+          "200": {
+            "description": "Connector CRD discovery result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorListResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CRD repository not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tailscale/proxy-classes": {
+      "get": {
+        "tags": [
+          "crds"
+        ],
+        "summary": "`GET /api/v1/tailscale/proxy-classes`: Lists `ProxyClass` CRDs or returns `available: false` on 403/404.",
+        "operationId": "list_proxy_classes",
+        "responses": {
+          "200": {
+            "description": "ProxyClass CRD discovery result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxyClassListResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CRD repository not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tailscale/proxy-groups": {
+      "get": {
+        "tags": [
+          "crds"
+        ],
+        "summary": "`GET /api/v1/tailscale/proxy-groups`: Lists `ProxyGroup` CRDs or returns `available: false` on 403/404.",
+        "operationId": "list_proxy_groups",
+        "responses": {
+          "200": {
+            "description": "ProxyGroup CRD discovery result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProxyGroupListResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Kubernetes upstream error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CRD repository not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "tags": [
@@ -790,6 +913,72 @@
           },
           "ingress": {
             "type": "boolean"
+          }
+        }
+      },
+      "ConnectorListResponse": {
+        "type": "object",
+        "description": "Envelope for `GET /api/v1/tailscale/connectors`.",
+        "required": [
+          "available",
+          "items"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConnectorSummary"
+            }
+          }
+        }
+      },
+      "ConnectorSummary": {
+        "type": "object",
+        "description": "Summary of a cluster-scoped `tailscale.com/v1alpha1` `Connector`.",
+        "required": [
+          "name",
+          "subnet_routes",
+          "is_exit_node",
+          "app_connector_routes",
+          "tailnet_ips",
+          "ready"
+        ],
+        "properties": {
+          "app_connector_routes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hostname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_exit_node": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "subnet_routes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tailnet_ips": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -967,6 +1156,102 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ProxyClassListResponse": {
+        "type": "object",
+        "description": "Envelope for `GET /api/v1/tailscale/proxy-classes`.",
+        "required": [
+          "available",
+          "items"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProxyClassSummary"
+            }
+          }
+        }
+      },
+      "ProxyClassSummary": {
+        "type": "object",
+        "description": "Summary of a cluster-scoped `tailscale.com/v1alpha1` `ProxyClass`.",
+        "required": [
+          "name",
+          "ready",
+          "metrics_enabled"
+        ],
+        "properties": {
+          "metrics_enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "status_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ProxyGroupListResponse": {
+        "type": "object",
+        "description": "Envelope for `GET /api/v1/tailscale/proxy-groups`.",
+        "required": [
+          "available",
+          "items"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProxyGroupSummary"
+            }
+          }
+        }
+      },
+      "ProxyGroupSummary": {
+        "type": "object",
+        "description": "Summary of a cluster-scoped `tailscale.com/v1alpha1` `ProxyGroup`.",
+        "required": [
+          "name",
+          "group_type",
+          "replicas",
+          "ready_replicas",
+          "status_ready"
+        ],
+        "properties": {
+          "group_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready_replicas": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "replicas": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "status_ready": {
+            "type": "boolean"
           }
         }
       },
@@ -1319,6 +1604,10 @@
     {
       "name": "ingresses",
       "description": "Layer 7 Tailscale Ingress and Funnel management"
+    },
+    {
+      "name": "crds",
+      "description": "Read-only Tailscale Operator CRD discovery"
     },
     {
       "name": "events",

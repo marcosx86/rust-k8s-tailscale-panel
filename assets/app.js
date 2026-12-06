@@ -11,6 +11,9 @@
     },
     services: [],
     ingresses: [],
+    connectors: [],
+    proxyGroups: [],
+    proxyClasses: [],
     activeTab: "services",
     pendingFunnelTarget: null,
     inFlight: new Set(),
@@ -27,15 +30,21 @@
     errorBanner: document.getElementById("error-banner"),
     tabServices: document.getElementById("tab-services"),
     tabIngresses: document.getElementById("tab-ingresses"),
+    tabConnectors: document.getElementById("tab-connectors"),
     servicesView: document.getElementById("services-view"),
     ingressesView: document.getElementById("ingresses-view"),
+    connectorsView: document.getElementById("connectors-view"),
     searchInput: document.getElementById("search-input"),
     namespaceFilter: document.getElementById("namespace-filter"),
     tailscaleOnly: document.getElementById("tailscale-only"),
     refreshBtn: document.getElementById("refresh-btn"),
     refreshIngressesBtn: document.getElementById("refresh-ingresses-btn"),
+    refreshConnectorsBtn: document.getElementById("refresh-connectors-btn"),
     tbody: document.getElementById("services-tbody"),
     ingressesTbody: document.getElementById("ingresses-tbody"),
+    connectorsTbody: document.getElementById("connectors-tbody"),
+    proxyGroupOptions: document.getElementById("proxy-group-options"),
+    proxyClassOptions: document.getElementById("proxy-class-options"),
     funnelDialog: document.getElementById("funnel-confirm-dialog"),
     funnelDialogBody: document.getElementById("funnel-dialog-body"),
     funnelCancelBtn: document.getElementById("funnel-cancel-btn"),
@@ -387,7 +396,7 @@
     const form = document.createElement("form");
     form.className = "settings-form";
 
-    function makeField(labelText, placeholder, initialValue) {
+    function makeField(labelText, placeholder, initialValue, listId) {
       const label = document.createElement("label");
       label.className = "settings-field";
       const title = document.createElement("span");
@@ -396,6 +405,9 @@
       input.type = "text";
       input.placeholder = placeholder;
       input.value = initialValue || "";
+      if (listId) {
+        input.setAttribute("list", listId);
+      }
       input.disabled = isBusy;
       label.append(title, input);
       return { label, input };
@@ -404,17 +416,20 @@
     const hostField = makeField(
       "MagicDNS Hostname",
       "e.g. grafana",
-      svc.tailscale_hostname
+      svc.tailscale_hostname,
+      null
     );
     const groupField = makeField(
       "ProxyGroup",
       "e.g. ingress-proxies",
-      svc.proxy_group
+      svc.proxy_group,
+      "proxy-group-options"
     );
     const classField = makeField(
       "ProxyClass",
       "e.g. prod-proxies",
-      svc.proxy_class
+      svc.proxy_class,
+      "proxy-class-options"
     );
 
     const actions = document.createElement("div");
@@ -749,14 +764,24 @@
   function switchTab(tab) {
     state.activeTab = tab;
     const isServices = tab === "services";
+    const isIngresses = tab === "ingresses";
+    const isConnectors = tab === "connectors";
+
     els.servicesView.classList.toggle("hidden", !isServices);
-    els.ingressesView.classList.toggle("hidden", isServices);
+    els.ingressesView.classList.toggle("hidden", !isIngresses);
+    els.connectorsView.classList.toggle("hidden", !isConnectors);
+
     els.tabServices.classList.toggle("active", isServices);
     els.tabServices.setAttribute("aria-selected", isServices ? "true" : "false");
-    els.tabIngresses.classList.toggle("active", !isServices);
-    els.tabIngresses.setAttribute("aria-selected", isServices ? "false" : "true");
-    if (!isServices) {
+    els.tabIngresses.classList.toggle("active", isIngresses);
+    els.tabIngresses.setAttribute("aria-selected", isIngresses ? "true" : "false");
+    els.tabConnectors.classList.toggle("active", isConnectors);
+    els.tabConnectors.setAttribute("aria-selected", isConnectors ? "true" : "false");
+
+    if (isIngresses) {
       refreshIngresses();
+    } else if (isConnectors) {
+      refreshConnectors();
     }
   }
 
@@ -913,14 +938,170 @@
     }
   }
 
+  function populateCrdDatalist(datalistEl, items, labelFn) {
+    clearNode(datalistEl);
+    for (const item of items) {
+      const opt = document.createElement("option");
+      opt.value = item.name;
+      opt.label = labelFn(item);
+      datalistEl.appendChild(opt);
+    }
+  }
+
+  function renderConnectorsTable() {
+    clearNode(els.connectorsTbody);
+    if (state.connectors.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 4;
+      td.className = "empty-cell";
+      td.textContent = "No Connectors discovered.";
+      tr.appendChild(td);
+      els.connectorsTbody.appendChild(tr);
+      return;
+    }
+
+    for (const conn of state.connectors) {
+      const tr = document.createElement("tr");
+
+      const tdName = document.createElement("td");
+      const nameDiv = document.createElement("div");
+      nameDiv.className = "svc-name";
+      nameDiv.textContent = conn.name;
+      tdName.appendChild(nameDiv);
+      if (conn.hostname) {
+        const hostDiv = document.createElement("div");
+        hostDiv.className = "muted-text";
+        hostDiv.textContent = conn.hostname;
+        tdName.appendChild(hostDiv);
+      }
+
+      const tdRoles = document.createElement("td");
+      const roleWrap = document.createElement("div");
+      roleWrap.className = "chip-list";
+      if (conn.subnet_routes && conn.subnet_routes.length > 0) {
+        roleWrap.appendChild(createBadge("Subnet Router", "badge-info"));
+      }
+      if (conn.is_exit_node) {
+        roleWrap.appendChild(createBadge("Exit Node", "badge-info"));
+      }
+      if (conn.app_connector_routes && conn.app_connector_routes.length > 0) {
+        roleWrap.appendChild(createBadge("App Connector", "badge-info"));
+      }
+      if (roleWrap.childElementCount === 0) {
+        roleWrap.appendChild(createBadge("Connector", "badge-muted"));
+      }
+      tdRoles.appendChild(roleWrap);
+
+      const tdRoutes = document.createElement("td");
+      const routeWrap = document.createElement("div");
+      routeWrap.className = "chip-list";
+      const allRoutes = [
+        ...(conn.subnet_routes || []),
+        ...(conn.app_connector_routes || []),
+      ];
+      if (allRoutes.length === 0) {
+        const none = document.createElement("span");
+        none.className = "muted-text";
+        none.textContent = conn.is_exit_node ? "0.0.0.0/0, ::/0" : "None";
+        routeWrap.appendChild(none);
+      } else {
+        for (const r of allRoutes) {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.textContent = r;
+          routeWrap.appendChild(chip);
+        }
+      }
+      tdRoutes.appendChild(routeWrap);
+
+      const tdStatus = document.createElement("td");
+      const statusWrap = document.createElement("div");
+      statusWrap.className = "sync-row";
+      statusWrap.appendChild(
+        createBadge(
+          conn.ready ? "Ready" : "Not Ready",
+          conn.ready ? "badge-ready" : "badge-warn"
+        )
+      );
+      for (const ip of conn.tailnet_ips || []) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = ip;
+        statusWrap.appendChild(chip);
+      }
+      tdStatus.appendChild(statusWrap);
+
+      tr.append(tdName, tdRoles, tdRoutes, tdStatus);
+      els.connectorsTbody.appendChild(tr);
+    }
+  }
+
+  async function refreshCrds() {
+    if (!state.config.capabilities || !state.config.capabilities.crds) {
+      return;
+    }
+    try {
+      const [pg, pc, conn] = await Promise.all([
+        apiFetch("/api/v1/tailscale/proxy-groups"),
+        apiFetch("/api/v1/tailscale/proxy-classes"),
+        apiFetch("/api/v1/tailscale/connectors"),
+      ]);
+      if (pg.available) {
+        state.proxyGroups = pg.items || [];
+        populateCrdDatalist(
+          els.proxyGroupOptions,
+          state.proxyGroups,
+          (g) => `${g.group_type} (${g.ready_replicas}/${g.replicas} ready)`
+        );
+      }
+      if (pc.available) {
+        state.proxyClasses = pc.items || [];
+        populateCrdDatalist(
+          els.proxyClassOptions,
+          state.proxyClasses,
+          (c) => (c.ready ? "Ready" : "Not ready")
+        );
+      }
+      if (conn.available) {
+        state.connectors = conn.items || [];
+        els.tabConnectors.classList.remove("hidden");
+        renderConnectorsTable();
+      }
+    } catch {
+      // CRD discovery degrades gracefully without disrupting Services
+    }
+  }
+
+  async function refreshConnectors() {
+    if (!state.config.capabilities || !state.config.capabilities.crds) {
+      return;
+    }
+    els.refreshConnectorsBtn.disabled = true;
+    showError("");
+    try {
+      const conn = await apiFetch("/api/v1/tailscale/connectors");
+      if (conn.available) {
+        state.connectors = conn.items || [];
+        renderConnectorsTable();
+      }
+    } catch (err) {
+      showError(err.message || "Failed to fetch Connectors");
+    } finally {
+      els.refreshConnectorsBtn.disabled = false;
+    }
+  }
+
   async function init() {
     els.searchInput.addEventListener("input", renderTable);
     els.namespaceFilter.addEventListener("change", renderTable);
     els.tailscaleOnly.addEventListener("change", renderTable);
     els.refreshBtn.addEventListener("click", refreshServices);
     els.refreshIngressesBtn.addEventListener("click", refreshIngresses);
+    els.refreshConnectorsBtn.addEventListener("click", refreshConnectors);
     els.tabServices.addEventListener("click", () => switchTab("services"));
     els.tabIngresses.addEventListener("click", () => switchTab("ingresses"));
+    els.tabConnectors.addEventListener("click", () => switchTab("connectors"));
 
     els.funnelCancelBtn.addEventListener("click", () => {
       state.pendingFunnelTarget = null;
@@ -940,6 +1121,9 @@
       state.config = cfg;
       if (cfg.capabilities && cfg.capabilities.ingress) {
         els.tabIngresses.classList.remove("hidden");
+      }
+      if (cfg.capabilities && cfg.capabilities.crds) {
+        refreshCrds();
       }
     } catch {
       // Fallback to defaults if config endpoint is momentarily unreachable

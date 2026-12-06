@@ -19,7 +19,7 @@ fn collect_yaml_files(dir: &Path, out: &mut Vec<PathBuf>) {
 fn all_kubernetes_yaml_manifests_parse_cleanly() {
     let mut files = Vec::new();
     collect_yaml_files(Path::new("deploy/kubernetes"), &mut files);
-    assert_eq!(files.len(), 13, "expected 13 Kustomize/manifest YAML files");
+    assert_eq!(files.len(), 16, "expected 16 Kustomize/manifest YAML files");
 
     for path in files {
         let raw = fs::read_to_string(&path).expect("read yaml file");

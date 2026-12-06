@@ -27,6 +27,7 @@
     <nav class="tab-bar" aria-label="Resource views">
       <button id="tab-services" type="button" class="tab-btn active" aria-selected="true">Services</button>
       <button id="tab-ingresses" type="button" class="tab-btn hidden" aria-selected="false">Ingresses</button>
+      <button id="tab-connectors" type="button" class="tab-btn hidden" aria-selected="false">Connectors</button>
     </nav>
 
     <section id="services-view">
@@ -95,6 +96,34 @@
         </table>
       </section>
     </section>
+
+    <section id="connectors-view" class="hidden">
+      <section class="toolbar" aria-label="Connector controls">
+        <span class="muted-text">Read-only <code>tailscale.com/v1alpha1</code> Connectors (Subnet Routers, Exit Nodes, App Connectors)</span>
+        <button id="refresh-connectors-btn" type="button" class="btn btn-secondary">Refresh Connectors</button>
+      </section>
+
+      <section class="table-card">
+        <table class="services-table">
+          <thead>
+            <tr>
+              <th>Connector</th>
+              <th>Roles</th>
+              <th>Advertised Routes</th>
+              <th>Tailnet IPs &amp; Status</th>
+            </tr>
+          </thead>
+          <tbody id="connectors-tbody">
+            <tr>
+              <td colspan="4" class="empty-cell">Loading Connectors...</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </section>
+
+    <datalist id="proxy-group-options"></datalist>
+    <datalist id="proxy-class-options"></datalist>
 
     <dialog id="funnel-confirm-dialog" class="confirm-dialog" aria-labelledby="funnel-dialog-title">
       <h2 id="funnel-dialog-title">Enable Public Tailscale Funnel?</h2>
