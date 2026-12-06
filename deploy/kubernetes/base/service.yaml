@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rust-k8s-tailscale-panel
+  labels:
+    app.kubernetes.io/name: rust-k8s-tailscale-panel
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rust-k8s-tailscale-panel
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
