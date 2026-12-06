@@ -14,6 +14,7 @@ use crate::api::openapi::get_openapi_json;
 use crate::api::services::{get_config, get_service, list_services, toggle_tailscale};
 use crate::config::AppConfig;
 use crate::domain::tailscale::TailscaleServiceManager;
+use crate::ui::{app_js, index_html, styles_css};
 
 /// Shared state passed to Axum handlers.
 #[derive(Clone)]
@@ -50,6 +51,9 @@ impl AppState {
 /// Builds the Axum HTTP router with probe, REST API, and OpenAPI endpoints.
 pub fn build_router(state: AppState) -> Router {
     Router::new()
+        .route("/", get(index_html))
+        .route("/assets/styles.css", get(styles_css))
+        .route("/assets/app.js", get(app_js))
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/api/v1/config", get(get_config))

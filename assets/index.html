@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tailscale K8s Panel</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div id="app" class="container">
+    <header class="page-header">
+      <div class="title-group">
+        <h1>Tailscale K8s Panel</h1>
+        <p class="subtitle">Expose Kubernetes Services via <code>tailscale-operator</code> LoadBalancer</p>
+      </div>
+      <div class="status-meta">
+        <span id="discovery-scope" class="badge badge-muted">Discovering...</span>
+        <span id="last-updated" class="muted-text"></span>
+      </div>
+    </header>
+
+    <div id="warnings-banner" class="banner banner-warn hidden" role="status"></div>
+    <div id="error-banner" class="banner banner-error hidden" role="alert"></div>
+
+    <section class="toolbar" aria-label="Service filters">
+      <label class="field">
+        <span class="sr-only">Search services</span>
+        <input id="search-input" type="search" placeholder="Filter by namespace, service, or URL..." autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span class="sr-only">Filter by namespace</span>
+        <select id="namespace-filter">
+          <option value="">All namespaces</option>
+        </select>
+      </label>
+
+      <label class="checkbox-field">
+        <input id="tailscale-only" type="checkbox">
+        <span>Tailscale only</span>
+      </label>
+
+      <button id="refresh-btn" type="button" class="btn btn-secondary">Refresh</button>
+    </section>
+
+    <main class="table-card">
+      <table class="services-table">
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>Type &amp; Class</th>
+            <th>Ports</th>
+            <th>Tailscale</th>
+            <th>External URL &amp; Sync</th>
+          </tr>
+        </thead>
+        <tbody id="services-tbody">
+          <tr>
+            <td colspan="5" class="empty-cell">Loading Services...</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </div>
+</body>
+</html>
