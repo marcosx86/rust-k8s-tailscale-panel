@@ -50,6 +50,12 @@ async fn root_serves_valid_html_with_security_headers() {
     assert!(html.contains("<div id=\"app\""));
     assert!(html.contains("/assets/styles.css"));
     assert!(html.contains("/assets/app.js"));
+    assert!(html.contains("id=\"deactivate-confirm-dialog\""));
+    assert!(html.contains("id=\"deactivate-dialog-title\""));
+    assert!(html.contains("id=\"deactivate-dialog-body\""));
+    assert!(html.contains("id=\"deactivate-cancel-btn\""));
+    assert!(html.contains("id=\"deactivate-confirm-btn\""));
+    assert!(html.contains("aria-labelledby=\"deactivate-dialog-title\""));
     assert!(!html.contains("<script>"));
     assert!(!html.contains("<style>"));
 }
@@ -101,6 +107,9 @@ async fn static_css_and_js_assets_served_with_mime_types() {
     )
     .unwrap();
     assert!(js.contains("/api/v1/services"));
+    assert!(js.contains("deactivate-confirm-dialog"));
+    assert!(js.contains("Disable Tailscale LoadBalancer?"));
+    assert!(js.contains("Disable Public Tailscale Funnel?"));
     assert!(!js.contains("innerHTML"));
 }
 

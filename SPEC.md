@@ -86,7 +86,8 @@ rust-k8s-tailscale-panel/
 │   ├── 06-service-hostname-and-proxy-annotations.md
 │   ├── 07-realtime-watch-and-sse.md
 │   ├── 08-ingress-and-funnel.md
-│   └── 09-operator-crd-discovery.md
+│   ├── 09-operator-crd-discovery.md
+│   └── 10-deactivation-confirmation-dialog.md
 ├── src/
 │   ├── main.rs
 │   ├── lib.rs
@@ -131,10 +132,11 @@ Each module below defines a self-contained vertical milestone implemented strict
 | **03** | [`specs/03-rest-api-and-openapi.md`](specs/03-rest-api-and-openapi.md) | REST endpoints (`/api/v1/config`, `/api/v1/services`, `PATCH .../tailscale`), DNS-1123 validation, OpenAPI 3.1 export | `feat(api): ...` |
 | **04** | [`specs/04-embedded-web-ui.md`](specs/04-embedded-web-ui.md) | Embedded responsive HTML/CSS/JS UI, Tailscale toggle switch, live polling for external URLs & copy actions (`v0.1` Done) | `feat(ui): ...` |
 | **05** | [`specs/05-kubernetes-deployment-and-packaging.md`](specs/05-kubernetes-deployment-and-packaging.md) | Non-root `Dockerfile`, Kustomize base + cluster/namespaced RBAC overlays, manifest & security tests (`v0.1` Done) | `feat(deploy): ...` |
-| **06** | [`specs/06-service-hostname-and-proxy-annotations.md`](specs/06-service-hostname-and-proxy-annotations.md) | Custom MagicDNS hostname & `ProxyGroup` / `ProxyClass` Service annotations (`v0.2` Planned — see [`ROADMAP.md`](ROADMAP.md)) | `feat(tailscale): ...` |
-| **07** | [`specs/07-realtime-watch-and-sse.md`](specs/07-realtime-watch-and-sse.md) | Background `kube::runtime::watcher` & `GET /api/v1/events` SSE live updates with polling fallback (`v0.2` Planned) | `feat(api): ...` |
-| **08** | [`specs/08-ingress-and-funnel.md`](specs/08-ingress-and-funnel.md) | Layer 7 `Ingress` inspection & Tailscale Funnel toggle with public-exposure confirmation (`v0.2` Planned) | `feat(ingress): ...` |
-| **09** | [`specs/09-operator-crd-discovery.md`](specs/09-operator-crd-discovery.md) | Read-only `ProxyGroup`, `ProxyClass`, & `Connector` CRD discovery with graceful `403`/`404` fallback (`v0.2` Planned) | `feat(k8s): ...` |
+| **06** | [`specs/06-service-hostname-and-proxy-annotations.md`](specs/06-service-hostname-and-proxy-annotations.md) | Custom MagicDNS hostname & `ProxyGroup` / `ProxyClass` Service annotations (`v0.2` Done — see [`ROADMAP.md`](ROADMAP.md)) | `feat(tailscale): ...` |
+| **07** | [`specs/07-realtime-watch-and-sse.md`](specs/07-realtime-watch-and-sse.md) | Background `kube::runtime::watcher` & `GET /api/v1/events` SSE live updates with polling fallback (`v0.2` Done) | `feat(api): ...` |
+| **08** | [`specs/08-ingress-and-funnel.md`](specs/08-ingress-and-funnel.md) | Layer 7 `Ingress` inspection & Tailscale Funnel toggle with public-exposure confirmation (`v0.2` Done) | `feat(ingress): ...` |
+| **09** | [`specs/09-operator-crd-discovery.md`](specs/09-operator-crd-discovery.md) | Read-only `ProxyGroup`, `ProxyClass`, & `Connector` CRD discovery with graceful `403`/`404` fallback (`v0.2` Done) | `feat(k8s): ...` |
+| **10** | [`specs/10-deactivation-confirmation-dialog.md`](specs/10-deactivation-confirmation-dialog.md) | Confirmation popup `<dialog>` when deactivating Service Tailscale LoadBalancer or Ingress Funnel in the Web UI | `feat(ui): ...` |
 
 ---
 

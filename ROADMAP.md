@@ -25,6 +25,7 @@ This roadmap tracks the completed `v0.1` foundation, the planned `v0.2` Tailscal
 | [`specs/07-realtime-watch-and-sse.md`](specs/07-realtime-watch-and-sse.md) | **Real-Time Watch & Server-Sent Events (`GET /api/v1/events`)** — Background `kube::runtime::watcher` streaming `Service` updates instantly to the UI with automatic polling fallback | **Zero extra RBAC** (uses existing `watch` verb on `services`) | Done |
 | [`specs/08-ingress-and-funnel.md`](specs/08-ingress-and-funnel.md) | **Layer 7 HTTPS `Ingress` & Tailscale Funnel Management** — Inspect `ingressClassName: tailscale` Ingresses and toggle public internet exposure (`tailscale.com/funnel: "true"`) behind explicit confirmation | **Opt-in RBAC** (`networking.k8s.io/ingresses`); degrades gracefully on `403` | Done |
 | [`specs/09-operator-crd-discovery.md`](specs/09-operator-crd-discovery.md) | **Operator CRD Discovery (`ProxyGroup`, `ProxyClass`, `Connector`)** — Populate `ProxyGroup`/`ProxyClass` dropdowns and display cluster `Connector` status (Subnet Routers, Exit Nodes, App Connectors) | **Opt-in RBAC** (`tailscale.com/*` read-only); degrades gracefully on `403`/`404` | Done |
+| [`specs/10-deactivation-confirmation-dialog.md`](specs/10-deactivation-confirmation-dialog.md) | **Deactivation Confirmation Popup** — Modal `<dialog>` confirmation when disabling Service Tailscale LoadBalancer or Ingress Public Funnel in the Web UI | **Zero extra RBAC** (UI-only) | Done |
 
 ---
 

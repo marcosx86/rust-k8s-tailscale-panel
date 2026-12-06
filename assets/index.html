@@ -133,6 +133,15 @@
         <button id="funnel-confirm-btn" type="button" class="btn btn-danger">Expose to Public Internet</button>
       </div>
     </dialog>
+
+    <dialog id="deactivate-confirm-dialog" class="confirm-dialog" aria-labelledby="deactivate-dialog-title">
+      <h2 id="deactivate-dialog-title">Disable Tailscale Exposure?</h2>
+      <p id="deactivate-dialog-body">Disabling Tailscale will remove external access for this resource.</p>
+      <div class="dialog-actions">
+        <button id="deactivate-cancel-btn" type="button" class="btn">Cancel</button>
+        <button id="deactivate-confirm-btn" type="button" class="btn btn-danger">Disable</button>
+      </div>
+    </dialog>
   </div>
 </body>
 </html>

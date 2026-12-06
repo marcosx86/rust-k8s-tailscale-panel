@@ -16,6 +16,7 @@
     proxyClasses: [],
     activeTab: "services",
     pendingFunnelTarget: null,
+    pendingDeactivateAction: null,
     inFlight: new Set(),
     expandedSettings: new Set(),
     pollers: new Map(), // key -> { timerId, startedAt, timedOut }
@@ -49,6 +50,11 @@
     funnelDialogBody: document.getElementById("funnel-dialog-body"),
     funnelCancelBtn: document.getElementById("funnel-cancel-btn"),
     funnelConfirmBtn: document.getElementById("funnel-confirm-btn"),
+    deactivateDialog: document.getElementById("deactivate-confirm-dialog"),
+    deactivateDialogTitle: document.getElementById("deactivate-dialog-title"),
+    deactivateDialogBody: document.getElementById("deactivate-dialog-body"),
+    deactivateCancelBtn: document.getElementById("deactivate-cancel-btn"),
+    deactivateConfirmBtn: document.getElementById("deactivate-confirm-btn"),
   };
 
   const GUARD_LABELS = {
@@ -321,13 +327,22 @@
     });
   }
 
-  async function onToggleSwitch(svc) {
+  function openDeactivateDialog({ title, body, confirmLabel, onConfirm }) {
+    state.pendingDeactivateAction = onConfirm;
+    els.deactivateDialogTitle.textContent = title;
+    els.deactivateDialogBody.textContent = body;
+    els.deactivateConfirmBtn.textContent = confirmLabel;
+    if (typeof els.deactivateDialog.showModal === "function") {
+      els.deactivateDialog.showModal();
+    }
+  }
+
+  async function applyServiceToggle(svc, nextEnabled) {
     const key = svcKey(svc.namespace, svc.name);
     if (state.inFlight.has(key) || !svc.can_toggle) {
       return;
     }
 
-    const nextEnabled = !svc.tailscale_enabled;
     state.inFlight.add(key);
     showError("");
     renderTable();
@@ -353,6 +368,26 @@
       state.inFlight.delete(key);
       renderTable();
     }
+  }
+
+  function onToggleSwitch(svc) {
+    const key = svcKey(svc.namespace, svc.name);
+    if (state.inFlight.has(key) || !svc.can_toggle) {
+      return;
+    }
+
+    if (svc.tailscale_enabled) {
+      const revertTarget = svc.previous_type || "ClusterIP";
+      openDeactivateDialog({
+        title: "Disable Tailscale LoadBalancer?",
+        body: `Disabling Tailscale for ${svc.namespace}/${svc.name} removes its Tailscale LoadBalancer endpoint and reverts spec.type to ${revertTarget}.`,
+        confirmLabel: "Disable Tailscale",
+        onConfirm: () => applyServiceToggle(svc, false),
+      });
+      return;
+    }
+
+    applyServiceToggle(svc, true);
   }
 
   async function onSaveAnnotations(svc, payload) {
@@ -829,7 +864,12 @@
         els.funnelDialog.showModal();
       }
     } else {
-      patchFunnel(ing, false, false);
+      openDeactivateDialog({
+        title: "Disable Public Tailscale Funnel?",
+        body: `Disabling Tailscale Funnel for ${ing.namespace}/${ing.name} removes public internet access while keeping private tailnet Ingress intact.`,
+        confirmLabel: "Disable Funnel",
+        onConfirm: () => patchFunnel(ing, false, false),
+      });
     }
   }
 
@@ -1113,6 +1153,22 @@
       els.funnelDialog.close();
       if (target) {
         patchFunnel(target, true, true);
+      }
+    });
+
+    els.deactivateCancelBtn.addEventListener("click", () => {
+      state.pendingDeactivateAction = null;
+      els.deactivateDialog.close();
+    });
+    els.deactivateDialog.addEventListener("cancel", () => {
+      state.pendingDeactivateAction = null;
+    });
+    els.deactivateConfirmBtn.addEventListener("click", () => {
+      const action = state.pendingDeactivateAction;
+      state.pendingDeactivateAction = null;
+      els.deactivateDialog.close();
+      if (action) {
+        action();
       }
     });
 
