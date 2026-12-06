@@ -28,6 +28,7 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         crate::api::services::get_service,
         crate::api::services::toggle_tailscale,
         crate::api::services::update_tailscale_annotations,
+        crate::api::events::stream_events,
     ),
     components(
         schemas(
@@ -53,7 +54,8 @@ use crate::error::{ApiErrorBody, ApiErrorResponse, AppError};
         (name = "health", description = "Liveness and readiness probes"),
         (name = "config", description = "Public UI and Tailscale panel settings"),
         (name = "services", description = "Kubernetes Service discovery and inspection"),
-        (name = "tailscale", description = "Tailscale LoadBalancer exposure mutations")
+        (name = "tailscale", description = "Tailscale LoadBalancer exposure mutations"),
+        (name = "events", description = "Real-time Kubernetes watch updates via SSE")
     )
 )]
 pub struct ApiDoc;

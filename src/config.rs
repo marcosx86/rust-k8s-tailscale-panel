@@ -147,6 +147,8 @@ impl Default for TailscaleConfig {
 pub struct UiConfig {
     pub poll_interval_ms: u64,
     pub poll_timeout_ms: u64,
+    pub sse_enabled: bool,
+    pub sse_heartbeat_ms: u64,
 }
 
 impl Default for UiConfig {
@@ -154,6 +156,8 @@ impl Default for UiConfig {
         Self {
             poll_interval_ms: 2000,
             poll_timeout_ms: 120_000,
+            sse_enabled: true,
+            sse_heartbeat_ms: 15_000,
         }
     }
 }
@@ -176,6 +180,8 @@ pub struct ConfigOverrides {
     pub previous_node_ports_annotation: Option<String>,
     pub poll_interval_ms: Option<u64>,
     pub poll_timeout_ms: Option<u64>,
+    pub sse_enabled: Option<bool>,
+    pub sse_heartbeat_ms: Option<u64>,
 }
 
 /// Validates a Kubernetes DNS-1123 label (`1..=63` lowercase alphanumeric or `-`, starting/ending alphanumeric).
@@ -292,6 +298,12 @@ impl AppConfig {
         if let Some(v) = non_empty_env(env_vars, "TS_PANEL__UI__POLL_TIMEOUT_MS") {
             self.ui.poll_timeout_ms = parse_u64("TS_PANEL__UI__POLL_TIMEOUT_MS", &v)?;
         }
+        if let Some(v) = non_empty_env(env_vars, "TS_PANEL__UI__SSE_ENABLED") {
+            self.ui.sse_enabled = parse_bool("TS_PANEL__UI__SSE_ENABLED", &v)?;
+        }
+        if let Some(v) = non_empty_env(env_vars, "TS_PANEL__UI__SSE_HEARTBEAT_MS") {
+            self.ui.sse_heartbeat_ms = parse_u64("TS_PANEL__UI__SSE_HEARTBEAT_MS", &v)?;
+        }
         Ok(())
     }
 
@@ -341,6 +353,12 @@ impl AppConfig {
         if let Some(v) = ov.poll_timeout_ms {
             self.ui.poll_timeout_ms = v;
         }
+        if let Some(v) = ov.sse_enabled {
+            self.ui.sse_enabled = v;
+        }
+        if let Some(v) = ov.sse_heartbeat_ms {
+            self.ui.sse_heartbeat_ms = v;
+        }
     }
 
     /// Normalizes namespace lists and validates all configuration invariants.
@@ -384,6 +402,11 @@ impl AppConfig {
             return Err(AppError::Config(
                 "ui.poll_timeout_ms must be greater than or equal to ui.poll_interval_ms"
                     .to_owned(),
+            ));
+        }
+        if self.ui.sse_heartbeat_ms < 1000 {
+            return Err(AppError::Config(
+                "ui.sse_heartbeat_ms must be at least 1000ms".to_owned(),
             ));
         }
 
@@ -443,4 +466,14 @@ fn parse_u16(key: &str, raw: &str) -> Result<u16, AppError> {
 fn parse_u64(key: &str, raw: &str) -> Result<u64, AppError> {
     raw.parse::<u64>()
         .map_err(|err| AppError::Config(format!("invalid {key}='{raw}': {err}")))
+}
+
+fn parse_bool(key: &str, raw: &str) -> Result<bool, AppError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" => Ok(true),
+        "false" | "0" | "no" => Ok(false),
+        other => Err(AppError::Config(format!(
+            "invalid {key}='{other}': expected boolean"
+        ))),
+    }
 }

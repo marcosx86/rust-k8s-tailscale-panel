@@ -38,3 +38,7 @@ previous_node_ports_annotation = "tailscale-panel.io/previous-node-ports"
 poll_interval_ms = 2000
 # Maximum polling window in milliseconds before UI shows a manual retry prompt
 poll_timeout_ms = 120000
+# Enable real-time Kubernetes watch streaming via Server-Sent Events (/api/v1/events)
+sse_enabled = true
+# SSE keep-alive heartbeat interval in milliseconds
+sse_heartbeat_ms = 15000

@@ -6,14 +6,17 @@
       load_balancer_class: "tailscale",
       poll_interval_ms: 2000,
       poll_timeout_ms: 120000,
+      sse_enabled: true,
     },
     services: [],
     inFlight: new Set(),
     expandedSettings: new Set(),
     pollers: new Map(), // key -> { timerId, startedAt, timedOut }
+    eventSource: null,
   };
 
   const els = {
+    liveStatus: document.getElementById("live-status"),
     discoveryScope: document.getElementById("discovery-scope"),
     lastUpdated: document.getElementById("last-updated"),
     warningsBanner: document.getElementById("warnings-banner"),
@@ -145,7 +148,83 @@
     );
     if (idx >= 0) {
       state.services[idx] = updated;
+    } else {
+      state.services.push(updated);
+      state.services.sort((a, b) =>
+        a.namespace.localeCompare(b.namespace) || a.name.localeCompare(b.name)
+      );
+      updateNamespaceOptions();
     }
+  }
+
+  function removeService(namespace, name) {
+    state.services = state.services.filter(
+      (s) => !(s.namespace === namespace && s.name === name)
+    );
+    stopPolling(svcKey(namespace, name));
+    updateNamespaceOptions();
+  }
+
+  function setLiveStatus(text, isLive) {
+    if (!els.liveStatus) {
+      return;
+    }
+    els.liveStatus.textContent = text;
+    els.liveStatus.className = isLive
+      ? "badge badge-ready live-dot"
+      : "badge badge-muted";
+  }
+
+  function connectEventStream() {
+    if (!state.config.sse_enabled || typeof window.EventSource === "undefined") {
+      setLiveStatus("Polling fallback", false);
+      return;
+    }
+
+    if (state.eventSource) {
+      state.eventSource.close();
+    }
+
+    const source = new EventSource("/api/v1/events");
+    state.eventSource = source;
+
+    source.addEventListener("open", () => {
+      setLiveStatus("Live", true);
+    });
+
+    source.addEventListener("service_upsert", (ev) => {
+      try {
+        const updated = JSON.parse(ev.data);
+        upsertService(updated);
+        if (!updated.tailscale_enabled || updated.sync_state !== "pending") {
+          stopPolling(svcKey(updated.namespace, updated.name));
+        }
+        els.lastUpdated.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+        renderTable();
+      } catch {
+        // Ignore malformed event payloads
+      }
+    });
+
+    source.addEventListener("service_delete", (ev) => {
+      try {
+        const deleted = JSON.parse(ev.data);
+        removeService(deleted.namespace, deleted.name);
+        els.lastUpdated.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+        renderTable();
+      } catch {
+        // Ignore malformed event payloads
+      }
+    });
+
+    source.addEventListener("resync", () => {
+      refreshServices();
+    });
+
+    source.addEventListener("error", () => {
+      setLiveStatus("Polling fallback", false);
+      syncPollersWithServices();
+    });
   }
 
   function syncPollersWithServices() {
@@ -666,6 +745,7 @@
       // Fallback to defaults if config endpoint is momentarily unreachable
     }
     await refreshServices();
+    connectEventStream();
   }
 
   init();

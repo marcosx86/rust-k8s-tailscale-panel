@@ -1,3 +1,4 @@
+pub mod events;
 pub mod health;
 pub mod openapi;
 pub mod services;
@@ -9,6 +10,7 @@ use axum::routing::{get, patch};
 use tokio::sync::RwLock;
 use tower_http::trace::TraceLayer;
 
+use crate::api::events::stream_events;
 use crate::api::health::{ReadinessState, healthz, readyz};
 use crate::api::openapi::get_openapi_json;
 use crate::api::services::{
@@ -16,6 +18,7 @@ use crate::api::services::{
 };
 use crate::config::AppConfig;
 use crate::domain::tailscale::TailscaleServiceManager;
+use crate::k8s::watcher::EventHub;
 use crate::ui::{app_js, index_html, styles_css};
 
 /// Shared state passed to Axum handlers.
@@ -24,6 +27,7 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub readiness: Arc<RwLock<ReadinessState>>,
     pub manager: Option<Arc<TailscaleServiceManager>>,
+    pub event_hub: Option<Arc<EventHub>>,
 }
 
 impl AppState {
@@ -33,6 +37,7 @@ impl AppState {
             config: Arc::new(config),
             readiness: Arc::new(RwLock::new(readiness)),
             manager: None,
+            event_hub: None,
         }
     }
 
@@ -46,7 +51,14 @@ impl AppState {
             config: Arc::new(config),
             readiness: Arc::new(RwLock::new(readiness)),
             manager: Some(manager),
+            event_hub: None,
         }
+    }
+
+    /// Attaches an [`EventHub`] for real-time SSE streaming (`/api/v1/events`).
+    pub fn with_event_hub(mut self, hub: Arc<EventHub>) -> Self {
+        self.event_hub = Some(hub);
+        self
     }
 }
 
@@ -59,6 +71,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route("/api/v1/config", get(get_config))
+        .route("/api/v1/events", get(stream_events))
         .route("/api/v1/services", get(list_services))
         .route("/api/v1/services/{namespace}/{name}", get(get_service))
         .route(

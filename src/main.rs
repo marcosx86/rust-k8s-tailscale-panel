@@ -10,6 +10,7 @@ use rust_k8s_tailscale_panel::k8s::client::build_kube_client;
 use rust_k8s_tailscale_panel::k8s::repository::{
     KubeClientBackend, KubeServiceRepository, ServiceRepository,
 };
+use rust_k8s_tailscale_panel::k8s::watcher::{EventHub, spawn_service_watchers};
 use rust_k8s_tailscale_panel::telemetry::{init_telemetry, log_startup_config};
 use rust_k8s_tailscale_panel::{AppConfig, AppState, ReadinessState, build_router};
 use tokio::net::TcpListener;
@@ -57,26 +58,50 @@ async fn build_app_state(config: AppConfig) -> AppState {
         Ok((client, default_ns)) => {
             let pod_ns_env = std::env::var("POD_NAMESPACE").ok();
             let repo: Arc<dyn ServiceRepository> = Arc::new(KubeServiceRepository::new(
-                KubeClientBackend::new(client),
+                KubeClientBackend::new(client.clone()),
                 config.kubernetes.clone(),
-                pod_ns_env,
-                default_ns,
+                pod_ns_env.clone(),
+                default_ns.clone(),
             ));
 
-            let readiness = match repo.check_readiness().await {
-                Ok(scope) => ReadinessState::Ready {
-                    discovery_scope: scope.as_str().to_owned(),
-                },
+            let (readiness, discovered_scope) = match repo.check_readiness().await {
+                Ok(scope) => (
+                    ReadinessState::Ready {
+                        discovery_scope: scope.as_str().to_owned(),
+                    },
+                    Some(scope),
+                ),
                 Err(err) => {
                     warn!(error = %err, "initial Kubernetes service discovery probe failed");
-                    ReadinessState::NotReady {
-                        reason: err.to_string(),
-                    }
+                    (
+                        ReadinessState::NotReady {
+                            reason: err.to_string(),
+                        },
+                        None,
+                    )
                 }
             };
 
             let manager = Arc::new(TailscaleServiceManager::new(repo, config.tailscale.clone()));
-            AppState::with_manager(config, readiness, manager)
+            let mut app_state = AppState::with_manager(config.clone(), readiness, manager);
+
+            if config.ui.sse_enabled
+                && let Some(scope) = discovered_scope
+            {
+                let hub = Arc::new(EventHub::new());
+                spawn_service_watchers(
+                    client,
+                    scope,
+                    config.kubernetes,
+                    config.tailscale,
+                    pod_ns_env,
+                    default_ns,
+                    hub.clone(),
+                );
+                app_state = app_state.with_event_hub(hub);
+            }
+
+            app_state
         }
         Err(err) => {
             warn!(error = %err, "Kubernetes client initialization failed");

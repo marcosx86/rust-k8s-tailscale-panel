@@ -30,6 +30,33 @@
         }
       }
     },
+    "/api/v1/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "`GET /api/v1/events`: Server-Sent Events stream delivering live Kubernetes Service updates.",
+        "operationId": "stream_events",
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream (text/event-stream)",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "503": {
+            "description": "SSE disabled or event hub unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/services": {
       "get": {
         "tags": [
@@ -577,7 +604,8 @@
           "load_balancer_class",
           "previous_type_annotation",
           "poll_interval_ms",
-          "poll_timeout_ms"
+          "poll_timeout_ms",
+          "sse_enabled"
         ],
         "properties": {
           "load_balancer_class": {
@@ -595,6 +623,9 @@
           },
           "previous_type_annotation": {
             "type": "string"
+          },
+          "sse_enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -892,6 +923,10 @@
     {
       "name": "tailscale",
       "description": "Tailscale LoadBalancer exposure mutations"
+    },
+    {
+      "name": "events",
+      "description": "Real-time Kubernetes watch updates via SSE"
     }
   ]
 }

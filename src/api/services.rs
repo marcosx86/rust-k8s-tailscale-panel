@@ -16,6 +16,7 @@ pub struct PublicConfigResponse {
     pub previous_type_annotation: String,
     pub poll_interval_ms: u64,
     pub poll_timeout_ms: u64,
+    pub sse_enabled: bool,
 }
 
 /// Optional query filters for `GET /api/v1/services`.
@@ -83,6 +84,7 @@ pub async fn get_config(State(state): State<AppState>) -> Json<PublicConfigRespo
         previous_type_annotation: state.config.tailscale.previous_type_annotation.clone(),
         poll_interval_ms: state.config.ui.poll_interval_ms,
         poll_timeout_ms: state.config.ui.poll_timeout_ms,
+        sse_enabled: state.config.ui.sse_enabled,
     })
 }
 
