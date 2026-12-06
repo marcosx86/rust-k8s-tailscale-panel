@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: rust-k8s-tailscale-panel
+  namespace: tailscale
   labels:
     app.kubernetes.io/name: rust-k8s-tailscale-panel
 spec:
@@ -21,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: panel
-          image: ghcr.io/example/rust-k8s-tailscale-panel:0.1.0
+          image: ghcr.io/marcosx86/rust-k8s-tailscale-panel
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
